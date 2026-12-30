@@ -1,12 +1,85 @@
-// Online play: instant HTTPS relay (ntfy.sh SSE + POST) for 100% reliable moves across
-// phones, 4G/5G cellular NAT, VPNs & firewalls, plus optional PeerJS WebRTC video/voice chat.
+// Online play: zero-dependency MQTT-over-WSS relay (port 443/8084/8884) for instant,
+// 100% reliable moves across PCs, cell phones (4G/5G NAT), VPNs & localhost, plus optional PeerJS video/voice chat.
 import { Chess } from 'chess.js';
-const $ = id => document.getElementById(id), PRE = 'blood-and-brine-', RELAY = 'https://ntfy.sh/bb-chess-', KEY = 'bb-net', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MOVE = /^[a-h][1-8][a-h][1-8][qrbn]?$/, BEAT = 6000, DEAD = 22000;
+const $ = id => document.getElementById(id), PRE = 'blood-and-brine-', PUB_URL = 'https://captaincal420.github.io/blood-and-brine/', KEY = 'bb-net', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MOVE = /^[a-h][1-8][a-h][1-8][qrbn]?$/, BEAT = 6000, DEAD = 24000;
+const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const rnd = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => ABC[b % ABC.length]).join(''), flip = c => c === 'w' ? 'b' : 'w', uci = m => m.from + m.to + (m.promotion || '');
 const cleanCode = s => { const t = String(s || '').trim(), m = /join=([A-Za-z0-9-]+)/.exec(t); return (m ? m[1] : t).toUpperCase().replace(/[^A-Z0-9]/g, ''); };
 /** Replays a list of moves, refusing anything illegal. */
 function replay(list) { if (!Array.isArray(list) || list.length > 1200) return null; const c = new Chess(); for (const m of list) { if (typeof m !== 'string' || !MOVE.test(m)) return null; try { c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }); } catch { return null; } } return c; }
 let lib; const loadPeer = () => lib ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/peerjs/peerjs.min.js'; s.onload = () => ok(window.Peer || window.peerjs.Peer); s.onerror = () => { lib = null; no(new Error('load')); }; document.head.append(s); });
+
+// ------------------------------------------------------------ Minimal MQTT 3.1.1 over WebSocket (zero dependencies)
+const TE = new TextEncoder(), TD = new TextDecoder();
+function mqttLen(n) { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 0x80; o.push(b); } while (n > 0); return o; }
+function mqttStr(s) { const b = TE.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
+function mqttPkt(type, body) { return new Uint8Array([type, ...mqttLen(body.length), ...body]); }
+
+export class MqttRoom {
+  constructor(topic, clientId, { onOpen, onMessage, onError } = {}) {
+    this.topic = topic; this.cid = clientId; this.cb = { onOpen, onMessage, onError };
+    this.ready = false; this.closed = false; this.idx = 0; this.queue = []; this.ping = null; this.ws = null;
+    this._connect();
+  }
+  _connect() {
+    if (this.closed) return;
+    const url = BROKERS[this.idx % BROKERS.length];
+    const ws = this.ws = new WebSocket(url, 'mqtt');
+    ws.binaryType = 'arraybuffer';
+    let opened = false;
+    const guard = setTimeout(() => { if (!opened && ws === this.ws) { try { ws.close(); } catch { /* ignore */ } } }, 6000);
+    ws.onopen = () => {
+      if (ws !== this.ws || this.closed) return;
+      ws.send(mqttPkt(0x10, [...mqttStr('MQTT'), 4, 0x02, 0, 30, ...mqttStr(this.cid)]));
+    };
+    ws.onmessage = ev => {
+      if (ws !== this.ws || this.closed) return;
+      const buf = new Uint8Array(ev.data);
+      let pos = 0;
+      while (pos < buf.length) {
+        const hdr = buf[pos++];
+        let mul = 1, rem = 0, b;
+        do { if (pos >= buf.length) return; b = buf[pos++]; rem += (b & 127) * mul; mul *= 128; } while ((b & 128) !== 0);
+        const end = pos + rem; if (end > buf.length) return;
+        const type = hdr >> 4;
+        if (type === 2) { // CONNACK
+          opened = true; clearTimeout(guard);
+          ws.send(mqttPkt(0x82, [0, 1, ...mqttStr(this.topic), 0]));
+          this.ready = true;
+          clearInterval(this.ping);
+          this.ping = setInterval(() => { if (this.ready && this.ws && this.ws.readyState === 1) this.ws.send(new Uint8Array([0xC0, 0])); }, 20000);
+          while (this.queue.length) this.publish(this.queue.shift());
+          if (this.cb.onOpen) this.cb.onOpen();
+        } else if (type === 3) { // PUBLISH
+          const tlen = (buf[pos] << 8) | buf[pos + 1];
+          const pstart = pos + 2 + tlen + ((hdr & 6) ? 2 : 0);
+          const txt = TD.decode(buf.subarray(pstart, end));
+          if (this.cb.onMessage) this.cb.onMessage(txt);
+        }
+        pos = end;
+      }
+    };
+    const retry = () => {
+      clearTimeout(guard); clearInterval(this.ping); this.ready = false;
+      if (ws !== this.ws || this.closed) return;
+      this.idx++;
+      if (this.cb.onError) this.cb.onError();
+      setTimeout(() => this._connect(), 1800);
+    };
+    ws.onerror = retry;
+    ws.onclose = retry;
+  }
+  publish(text) {
+    if (this.closed) return;
+    if (!this.ready || !this.ws || this.ws.readyState !== 1) { this.queue.push(text); return; }
+    const body = [...mqttStr(this.topic), ...TE.encode(text)];
+    try { this.ws.send(mqttPkt(0x30, body)); } catch { this.queue.push(text); }
+  }
+  close() {
+    this.closed = true; this.ready = false; clearInterval(this.ping);
+    if (this.ws) { try { this.ws.close(); } catch { /* ignore */ } this.ws = null; }
+  }
+}
 
 export class Net {
   constructor(game) {
@@ -26,58 +99,64 @@ export class Net {
   resume(s) { this._start(s); if (s.n) this._begin(); }
   _start(s) {
     Object.assign(this, s, { on: true, live: false, gone: false, again: {}, drawAsk: null, tries: 0, farPeerId: null }); this.saved = this.invite = null; document.body.classList.add('net'); this.save();
-    if (this.host) { const u = location.origin + location.pathname + '#join=' + this.code; $('invite').value = u; $('invcode').textContent = this.code; $('localnote').hidden = !/^(localhost|127\.|\[::1\])/.test(location.hostname); } if (!this.n) this.stage(this.host ? 'wait' : 'board', this.host ? 'Opening the room…' : 'Connecting to your friend…'); this._panel(); this._openRelay(); this._dialPeer();
+    if (this.host) {
+      const isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+      const base = isLocal ? PUB_URL : (location.origin + location.pathname);
+      const u = base + '#join=' + this.code;
+      $('invite').value = u; $('invcode').textContent = this.code; $('localnote').hidden = true;
+    }
+    if (!this.n) this.stage(this.host ? 'wait' : 'board', this.host ? 'Opening the room…' : 'Connecting to your friend…');
+    this._panel(); this._openRelay(); this._dialPeer();
   }
-  // ------------------------------------------------------------ instant HTTPS relay (works on 4G/5G/NAT/VPN!)
-  _topic() { return RELAY + this.code.toLowerCase(); }
+  // ------------------------------------------------------------ instant WSS relay
   _openRelay() {
     this._closeRelay();
     if (!this.on || !this.code) return;
     const mine = this.code;
-    const es = this.es = new EventSource(this._topic() + '/sse');
-    es.onopen = () => {
-      if (es !== this.es || !this.on || this.code !== mine) return;
-      if (this.host) {
-        if (!this.n) this.stage('wait', 'Waiting for your friend to join…');
-      } else {
-        this._say('Connecting to your friend…');
-        this.send(this._hi());
-        clearInterval(this.hiLoop);
-        this.hiLoop = setInterval(() => {
-          if (!this.on || this.live || this.code !== mine) { clearInterval(this.hiLoop); return; }
-          if (++this.tries > 12 && !this.n) {
-            clearInterval(this.hiLoop);
-            const c = this.code; this.leave(true);
-            this.stage('pick', `No host answered for code ${c}. Make sure your friend has the room open and try a new link.`);
-            return;
-          }
+    const topic = 'blood-and-brine/room/' + this.code.toLowerCase();
+    const cid = 'bb_' + this.token.slice(0, 10) + '_' + Math.floor(Math.random() * 9999);
+    this.room = new MqttRoom(topic, cid, {
+      onOpen: () => {
+        if (!this.on || this.code !== mine) return;
+        if (this.host) {
+          if (!this.n) this.stage('wait', 'Waiting for your friend to join…');
+        } else {
+          this._say('Connecting to your friend…');
           this.send(this._hi());
-        }, 2500);
-      }
-    };
-    es.onmessage = ev => {
-      if (es !== this.es || !this.on) return;
-      try {
-        const env = JSON.parse(ev.data);
-        if (!env || env.event !== 'message' || !env.message) return;
-        const d = JSON.parse(env.message);
-        if (!d || typeof d !== 'object' || d.from === this.token) return;
-        this._hear(d);
-      } catch { /* ignore non-json keepalives */ }
-    };
-    es.onerror = () => {
-      if (es !== this.es || !this.on) return;
-      if (!this.live) this._say('Reconnecting to relay…');
-    };
+          clearInterval(this.hiLoop);
+          this.hiLoop = setInterval(() => {
+            if (!this.on || this.live || this.code !== mine) { clearInterval(this.hiLoop); return; }
+            if (++this.tries > 12 && !this.n) {
+              clearInterval(this.hiLoop);
+              const c = this.code; this.leave(true);
+              this.stage('pick', `No host answered for code ${c}. Make sure your friend has the room open and try a new link.`);
+              return;
+            }
+            this.send(this._hi());
+          }, 2000);
+        }
+      },
+      onMessage: txt => {
+        if (!this.on || this.code !== mine) return;
+        try {
+          const d = JSON.parse(txt);
+          if (!d || typeof d !== 'object' || d.from === this.token) return;
+          this._hear(d);
+        } catch { /* ignore malformed */ }
+      },
+      onError: () => {
+        if (!this.on || this.code !== mine) return;
+        if (!this.live) this._say('Switching relay server…');
+      },
+    });
   }
   _closeRelay() {
     clearInterval(this.hiLoop); this.hiLoop = null;
-    if (this.es) { try { this.es.close(); } catch { /* ignore */ } this.es = null; }
+    if (this.room) { this.room.close(); this.room = null; }
   }
   send(m) {
-    if (!this.on || !this.code) return;
-    const payload = JSON.stringify({ ...m, from: this.token });
-    fetch(this._topic(), { method: 'POST', body: payload }).catch(() => { /* heartbeat retries */ });
+    if (!this.on || !this.room) return;
+    this.room.publish(JSON.stringify({ ...m, from: this.token }));
   }
   // ------------------------------------------------------------ optional PeerJS for camera/mic video chat
   async _dialPeer() {
@@ -90,7 +169,7 @@ export class Net {
         const p = this.peer = new P(pid, opts);
         p.on('open', id => { if (p !== this.peer) return; this.myPeerId = id; if (this.live) this.send({ t: 'pid', id }); });
         p.on('call', c => this._incoming(c));
-        p.on('error', () => { /* video optional; chess runs over HTTPS relay */ });
+        p.on('error', () => { /* video optional; chess runs over WSS relay */ });
       }
     } catch { /* video optional */ } finally { this.dialing = false; }
   }
