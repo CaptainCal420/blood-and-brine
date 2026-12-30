@@ -33,7 +33,7 @@
 <nav id="bar" class="panel">
   <button id="new">New game</button><button id="undo">Undo</button><button id="pgn">Copy PGN</button><button id="flip">Flip</button>
   <span class="sep"></span>
-  <label>Board <select id="deck"><option value="p">Pirate</option><option value="n">Navy</option></select></label>
+  <label>Board <select id="deck"><option value="p">Pirate 3D</option><option value="n">Navy 3D</option><option value="c_classic">Plain — Classic</option><option value="c_pirate">Plain — Pirate</option><option value="c_navy">Plain — Navy</option></select></label>
   <label>Symbols <select id="marks"><option value="head">Above heads</option><option value="base">On stands</option><option value="off">Off</option></select></label>
   <label>Gore <select id="gore"><option value="brutal">Brutal</option><option value="standard">Standard</option></select></label>
   <label>Kill-cam <select id="kc"><option value="cinematic">Cinematic</option><option value="fast">Fast gore</option><option value="skip">Skip</option></select></label>
@@ -108,8 +108,13 @@
   </fieldset>
   <h2>Choose your board</h2>
   <fieldset id="deckpick"><legend>Board</legend>
-    <label><input type="radio" name="deck" value="p" checked><span><b>Pirate board</b>Storm, ghost sharks, rats and black sails.</span></label>
-    <label><input type="radio" name="deck" value="n"><span><b>Navy board</b>Clear dawn, dolphins, gulls and gun drill.</span></label>
+    <label><input type="radio" name="deck" value="p" checked><span><b>Pirate 3D</b>Storm, ghost sharks, rats and black sails.</span></label>
+    <label><input type="radio" name="deck" value="n"><span><b>Navy 3D</b>Clear dawn, dolphins, gulls and gun drill.</span></label>
+    <div class="plain-row">
+      <label><input type="radio" name="deck" value="c_classic"><span><i class="sw sw-classic"></i><b>Plain · Classic</b>Clean Chess.com green &amp; cream.</span></label>
+      <label><input type="radio" name="deck" value="c_pirate"><span><i class="sw sw-pirate"></i><b>Plain · Pirate</b>Clean crimson &amp; parchment.</span></label>
+      <label><input type="radio" name="deck" value="c_navy"><span><i class="sw sw-navy"></i><b>Plain · Navy</b>Clean Royal Navy &amp; ivory.</span></label>
+    </div>
   </fieldset>
   <div class="btns"><button id="go" class="go" disabled>Loading the guns…</button></div>
   <p class="warn"><b>Mature 17+</b> Intense violence, blood and gore, dismemberment. Set Gore to Standard to tone it down.</p>

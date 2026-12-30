@@ -151,14 +151,14 @@ function ocean(scene) {
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }` });
-  const g = new THREE.PlaneGeometry(260, 260, 220, 220).rotateX(-PI / 2); const o = new THREE.Mesh(g, m); o.position.y = WATER_Y; o.renderOrder = 3; scene.add(o); return u;
+  const g = new THREE.PlaneGeometry(260, 260, 220, 220).rotateX(-PI / 2); const o = new THREE.Mesh(g, m); o.position.y = WATER_Y; o.renderOrder = 3; scene.add(o); u.mesh = o; return u;
 }
 function sky(scene) {
   const u = { uDay: { value: 0 }, uT: { value: 0 }, uFlash: { value: 0 }, uN: { value: noiseTex(256, 1) } }; const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: `varying vec3 vD; void main(){ vD=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: `uniform float uT,uFlash,uDay; uniform sampler2D uN; varying vec3 vD; void main(){ vec3 d=normalize(vD); float h=max(d.y,0.); vec3 c=mix(vec3(.20,.085,.05),vec3(.028,.036,.055),smoothstep(0.,.32,h)); c=mix(c,vec3(.10,.11,.12),.4*smoothstep(.1,0.,h)); vec2 p=d.xz/(h+.22); float n=texture2D(uN,p*.07+uT*.004).r*.55+texture2D(uN,p*.19-uT*.006).r*.3+texture2D(uN,p*.5).r*.15; float cl=smoothstep(.42,.68,n); c=mix(c,vec3(.018,.02,.026)+vec3(.12,.045,.02)*smoothstep(.3,0.,h),cl*.85); vec3 m=normalize(vec3(-.45,.36,-.7)); float md=dot(d,m); c+=vec3(1.5,1.55,1.5)*smoothstep(.9986,.9990,md)*(1.-cl*.75); c+=vec3(.32,.36,.42)*pow(max(0.,md),60.)*(.35+.65*(1.-cl)); c+=uFlash*vec3(.45,.52,.7)*(cl*.9+.15); vec3 e=mix(vec3(.66,.38,.22),vec3(.17,.25,.36),smoothstep(0.,.26,h)); e=mix(e,vec3(.06,.13,.26),smoothstep(.2,.8,h)); e=mix(e,vec3(.56,.40,.34)*(.5+.7*n),cl*.5); e+=vec3(2.,1.4,.8)*smoothstep(.9980,.9990,md)+vec3(.5,.29,.12)*pow(max(0.,md),18.); c=mix(c,e,uDay); gl_FragColor=vec4(c,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-  }` }); const s = new THREE.Mesh(new THREE.SphereGeometry(180, 40, 24), m); scene.add(s); return u;
+  }` }); const s = new THREE.Mesh(new THREE.SphereGeometry(180, 40, 24), m); scene.add(s); u.mesh = s; return u;
 }
 
 // ---------------------------------------------------------------- world
@@ -175,8 +175,18 @@ export class World {
     this.lant = [[-8.7, 1.7, 8.7], [8.7, 1.7, 8.7]].map(p => { const l = new THREE.PointLight(0xff8a35, 9, 14, 1.7); l.position.set(...p); S.add(l); return l; }); this.spots = [[-9.7, 3.3, -9.7, -3, -4], [9.7, 3.3, -9.7, 3, -4]].map(q => { const s = new THREE.SpotLight(0xffd9a4, 62, 26, .62, .9, 1.5); s.position.set(q[0], q[1], q[2]); s.target.position.set(q[3], 0, q[4]); S.add(s, s.target); return s; });
   }
   _board() {
-    const S = this.scene, bump = noiseTex(256, 2), mk = (t, r, me) => new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2.2, roughness: r, metalness: me }); const M = { wl: [0, 1].map(() => mk(woodTex('#94693c', '60,32,12'), .74, 0)), wd: [0, 1].map(() => mk(woodTex('#4a2514', '16,6,2'), .6, 0)), sl: [0, 1].map(() => mk(woodTex('#c4ad82', '84,62,34', 1), .8, 0)), sd: [0, 1].map(() => mk(woodTex('#22375c', '6,10,24', 1), .62, 0)) }; const g = new THREE.BoxGeometry(TILE, .3, TILE);
-    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const light = (r + f) % 2 === 1, v = (r * 3 + f) % 2, m = new THREE.Mesh(g, M.wl[0]); m.userData.mat = { p: M[light ? 'wl' : 'wd'][v], n: M[light ? 'sl' : 'sd'][v] }; (this.tiles ||= []).push(m); m.position.set((f - 3.5) * TILE, -.15, (3.5 - r) * TILE); m.rotation.y = pick([0, 1]) * PI; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); S.add(m); }
+    const S = this.scene, bump = noiseTex(256, 2), mk = (t, r, me) => new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 2.2, roughness: r, metalness: me });
+    const flat = c => new THREE.MeshStandardMaterial({ color: c, roughness: .92, metalness: 0 });
+    this.plainThemes = {
+      c_classic: { light: flat(0xeeeed2), dark: flat(0x769656), frame: 0x36332e, bg: 0x262421 },
+      c_pirate:  { light: flat(0xead9b9), dark: flat(0x7a2b24), frame: 0x3a1816, bg: 0x1b1212 },
+      c_navy:    { light: flat(0xe4ecf5), dark: flat(0x2d4d78), frame: 0x1c2d45, bg: 0x141d29 },
+    };
+    const M = { wl: [0, 1].map(() => mk(woodTex('#94693c', '60,32,12'), .74, 0)), wd: [0, 1].map(() => mk(woodTex('#4a2514', '16,6,2'), .6, 0)), sl: [0, 1].map(() => mk(woodTex('#c4ad82', '84,62,34', 1), .8, 0)), sd: [0, 1].map(() => mk(woodTex('#22375c', '6,10,24', 1), .62, 0)) }; const g = new THREE.BoxGeometry(TILE, .3, TILE);
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const light = (r + f) % 2 === 1, v = (r * 3 + f) % 2, m = new THREE.Mesh(g, M.wl[0]); m.userData.mat = { p: M[light ? 'wl' : 'wd'][v], n: M[light ? 'sl' : 'sd'][v], c_classic: this.plainThemes.c_classic[light ? 'light' : 'dark'], c_pirate: this.plainThemes.c_pirate[light ? 'light' : 'dark'], c_navy: this.plainThemes.c_navy[light ? 'light' : 'dark'] }; (this.tiles ||= []).push(m); m.position.set((f - 3.5) * TILE, -.15, (3.5 - r) * TILE); m.rotation.y = pick([0, 1]) * PI; m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); S.add(m); }
+    this.plainFrameMat = new THREE.MeshStandardMaterial({ color: 0x36332e, roughness: .85, metalness: .05 });
+    this.plainFrame = new THREE.Mesh(new THREE.BoxGeometry(18.4, .34, 18.4), this.plainFrameMat);
+    this.plainFrame.position.set(0, -.19, 0); this.plainFrame.receiveShadow = true; this.plainFrame.visible = false; S.add(this.plainFrame);
     const wood = new THREE.MeshStandardMaterial({ map: woodTex('#5a3318', '18,8,3'), roughness: .72, bumpMap: bump, bumpScale: 2 }), steel = new THREE.MeshStandardMaterial({ map: woodTex('#8a5226', '34,14,4', 1), roughness: .42, bumpMap: bump, bumpScale: .8 }), conc = new THREE.MeshStandardMaterial({ map: woodTex('#1d1e22', '0,0,0', 1), roughness: .6, bumpMap: bump, bumpScale: 1.5 }); wood.map.wrapS = wood.map.wrapT = steel.map.wrapS = steel.map.wrapT = conc.map.wrapS = conc.map.wrapT = THREE.RepeatWrapping; this.M = { wood, steel, conc }; const add = this.add = (geo, m, p, r = [0, 0, 0], sh = true) => { const x = new THREE.Mesh(geo, m); x.position.set(...p); x.rotation.set(...r); x.castShadow = sh; x.receiveShadow = true; (this.into || S).add(x); return x; }; const hp = this.half.p, hn = this.half.n;
     // hull and fortress foundations
     this.into = hn; add(new THREE.BoxGeometry(18.2, 3.6, 9.1), conc, [0, -2.02, -4.55]); this.into = hp; add(new THREE.BoxGeometry(18.2, 3.6, 9.1), wood, [0, -2.02, 4.55]); for (let y = 0; y < 4; y++) { for (const s of [1, -1]) add(new THREE.BoxGeometry(.2, .34, 9.2), wood, [s * 9.16, -.35 - y * .5, 4.6]); add(new THREE.BoxGeometry(18.5, .34, .2), wood, [0, -.35 - y * .5, 9.16]); }
@@ -216,7 +226,7 @@ export class World {
     this.into = this.once.p; { const black = std(0x1b1a1e, .95, 0, { side: THREE.DoubleSide }), blood = std(0x4a1214, .95, 0, { side: THREE.DoubleSide }); for (const s of [-1, 1]) { const X = s * 11.4, Z = -10.3; A(new THREE.CylinderGeometry(.17, .3, 9.6, 12), wood, [X, 4.5, Z], [0, 0, s * .05]); A(new THREE.CylinderGeometry(.08, .1, 5.2, 10), wood, [X - s * .1, 6.2, Z + .3], [0, 0, PI / 2 + s * .07]); A(new THREE.CylinderGeometry(.75, .55, .2, 10), wood, [X - s * .15, 7.5, Z]); for (let i = 0; i < 10; i++) A(new THREE.CylinderGeometry(.03, .03, .5, 5), wood, [X - s * .15 + Math.cos(i * .628) * .7, 7.8, Z + Math.sin(i * .628) * .7]); const g = new THREE.PlaneGeometry(4.0, 3.0, 22, 14), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), v = .5 - y / 3; p.setZ(i, .35 * Math.sin(v * 2.6) * Math.cos(x * .7)); if (v > .5) p.setY(i, y + (v - .5) * 2.6 * Math.abs(Math.sin(x * 4.1 + s) * Math.cos(x * 7.7))); } g.translate(0, -1.5, 0).computeVertexNormals(); const m = A(g, s < 0 ? black : blood, [X - s * .1, 6.12, Z + .36], [0, 0, s * .07]); m.userData.rest = g.attributes.position.array.slice(); m.userData.live = true; (this.sails ||= []).push(m); for (let k = 0; k < 4; k++) { const a = V3(X, 7.3, Z), b = V3(s * 9.3, .1, Z + 2.2 + k * .5), mid = a.clone().lerp(b, .5).add(V3(0, -.35, 0)); A(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 12, .022, 5), rope, [0, 0, 0]); } } }
     this.into = this.once.p;
     // horizon: sea stacks and a burning wreck
-    const rk = this.rock = std(0x15181c, .95); this.into = null; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28 + rand(.3), r = rand(48, 80), h = rand(5, 20); const g = new THREE.SphereGeometry(1, 40, 28), p = g.attributes.position, w = rand(2.5, 6), o = rand(50); for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), n = 1 + .28 * Math.sin(x * 4 + o) * Math.cos(z * 5 + o) + .16 * Math.sin(y * 9 + x * 6 + o) + .08 * Math.sin(z * 17 + y * 13); p.setXYZ(k, x * w * n * (1.15 - y * .45), y * h * .55 * (1 + .18 * Math.sin(x * 5 + z * 4 + o)), z * w * n * (1.15 - y * .45)); } g.computeVertexNormals(); A(g, rk, [Math.cos(a) * r, h / 2 - 4, Math.sin(a) * r], [0, rand(6), 0], false); } this.wreck = V3(30, WATER_Y, -36); this.into = this.once.p; A(new THREE.BoxGeometry(12, 3, 3.6), rk, [30, -1.8, -36], [.1, .5, .22], false); for (const x of [-3, 1, 4]) A(new THREE.CylinderGeometry(.18, .25, 10, 6), rk, [30 + x, 3, -36 - x * .5], [0, 0, .25], false); this.wl = new THREE.PointLight(0xff6a20, 500, 40, 1.6); this.wl.position.set(30, 4, -34); S.add(this.wl); this.into = null;
+    const rk = this.rock = std(0x15181c, .95); this.rocks = new THREE.Group(); S.add(this.rocks); this.into = this.rocks; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28 + rand(.3), r = rand(48, 80), h = rand(5, 20); const g = new THREE.SphereGeometry(1, 40, 28), p = g.attributes.position, w = rand(2.5, 6), o = rand(50); for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), n = 1 + .28 * Math.sin(x * 4 + o) * Math.cos(z * 5 + o) + .16 * Math.sin(y * 9 + x * 6 + o) + .08 * Math.sin(z * 17 + y * 13); p.setXYZ(k, x * w * n * (1.15 - y * .45), y * h * .55 * (1 + .18 * Math.sin(x * 5 + z * 4 + o)), z * w * n * (1.15 - y * .45)); } g.computeVertexNormals(); A(g, rk, [Math.cos(a) * r, h / 2 - 4, Math.sin(a) * r], [0, rand(6), 0], false); } this.wreck = V3(30, WATER_Y, -36); this.into = this.once.p; A(new THREE.BoxGeometry(12, 3, 3.6), rk, [30, -1.8, -36], [.1, .5, .22], false); for (const x of [-3, 1, 4]) A(new THREE.CylinderGeometry(.18, .25, 10, 6), rk, [30 + x, 3, -36 - x * .5], [0, 0, .25], false); this.wl = new THREE.PointLight(0xff6a20, 500, 40, 1.6); this.wl.position.set(30, 4, -34); S.add(this.wl); this.into = null;
   }
   /** Turn each half-ship into a whole one, merged by material so two boards cost no more to draw than one did. */
   _assemble() {
@@ -227,9 +237,32 @@ export class World {
   _drill(t) { const o = this.dummy ||= new THREE.Object3D(), T = t % 15; this.guns.forEach((q, i) => { const k = T - (q[5] + PI) * .55, back = ease.io(clamp(k / .9)) * (1 - ease.out(clamp((k - 2.2) / .35))); o.position.set(q[0] - q[3] * back * .42, q[1], q[2] - q[4] * back * .42); o.rotation.set(0, Math.atan2(q[3], q[4]), 0); o.updateMatrix(); this.gunM.setMatrixAt(i, o.matrix); }); this.gunM.instanceMatrix.needsUpdate = true; }
   /** 'p' pirate board: storm, night, ghosts. 'n' Navy board: clear dawn, everything shipshape. */
   /** Extra overhead light while the board is in play; the cinematics keep their own mood. */
-  playLight(on) { this.playing = on; this.work.intensity = on ? this.level === 'n' ? .5 : 1.7 : 0; }
+  playLight(on) { this.playing = on; this.work.intensity = on ? this.isPlain ? .95 : this.level === 'n' ? .5 : 1.7 : 0; }
   setLevel(k) {
-    const n = k === 'n', S = this.scene; this.level = k; this.lv.p.visible = !n; this.lv.n.visible = n; for (const t of this.tiles) t.material = t.userData.mat[k]; this.sky.uDay.value = this.sea.uDay.value = n ? 1 : 0; S.fog.color.set(n ? 0x8d8a8c : 0x1a1d22); S.fog.density = n ? .0075 : .0105; S.environmentIntensity = n ? .8 : .6;
+    const plain = k in this.plainThemes, n = k === 'n', S = this.scene;
+    this.level = k; this.isPlain = plain;
+    this.lv.p.visible = k === 'p'; this.lv.n.visible = n;
+    this.plainFrame.visible = plain;
+    this.gallery.visible = !plain; this.rocks.visible = !plain;
+    this.sky.mesh.visible = !plain; this.sea.mesh.visible = !plain;
+    this.wl.visible = k === 'p';
+    this.lant.forEach(l => l.visible = !plain);
+    this.spots.forEach(s => s.visible = !plain);
+    for (const s of this.sharks) s.r.visible = !plain;
+    for (const t of this.tiles) t.material = t.userData.mat[k] || t.userData.mat.p;
+    if (plain) {
+      const th = this.plainThemes[k];
+      this.plainFrameMat.color.setHex(th.frame);
+      S.background = new THREE.Color(th.bg);
+      S.fog.density = 0; S.environmentIntensity = .42;
+      this.hemi.color.set(0xffffff); this.hemi.groundColor.set(0x666666); this.hemi.intensity = 1.25;
+      this.moon.color.set(0xffffff); this.moonI = 1.55; this.moon.intensity = 1.55;
+      this.fill.color.set(0xeef4ff); this.fill.intensity = .55;
+      this.hoist(false); this.ambient(false); this.playLight(this.playing);
+      return;
+    }
+    S.background = null;
+    this.sky.uDay.value = this.sea.uDay.value = n ? 1 : 0; S.fog.color.set(n ? 0x8d8a8c : 0x1a1d22); S.fog.density = n ? .0075 : .0105; S.environmentIntensity = n ? .8 : .6;
     this.hemi.color.set(n ? 0xb9cde8 : 0x8296b4); this.hemi.groundColor.set(n ? 0x5a4a3c : 0x3a2418); this.hemi.intensity = n ? 1.0 : .7; this.moon.color.set(n ? 0xffdfb4 : 0xd4e2ff); this.moonI = n ? 2.4 : 2.1; this.fill.color.set(n ? 0xc2d6ff : 0xff9a55); this.fill.intensity = n ? .8 : .85; this.rock.color.set(n ? 0x3a3f46 : 0x15181c); this.lant.forEach((l, i) => l.position.set((i ? 1 : -1) * (n ? 9.7 : 8.7), n ? 2.6 : 1.7, n ? 9.7 : 8.7));
     for (const s of this.sharks) { s.mat.color.set(n ? 0x6f7f8a : 0xa8dfe6); s.mat.emissive.set(n ? 0x0a1216 : 0x1d6f80); s.mat.opacity = n ? 1 : .9; s.eye.color.setRGB(...(n ? [.02, .02, .02] : [.6, 5, 5.5])); } this.hoist(this.up); this.ambient(this.wild); this.playLight(this.playing);
   }
@@ -253,7 +286,7 @@ export class World {
   /** Move the lantern beams onto the plank, or send them back to the deck. */
   spotlight(p) { this.stage = p; const at = p ? [[p.x + 5, 7.5, p.z + 7], [p.x - 3, 8, p.z - 7]] : [[-9.7, 3.3, -9.7], [9.7, 3.3, -9.7]]; this.spots.forEach((s, i) => { s.position.set(...at[i]); s.intensity = p ? 78 : 62; }); }
   /** Show or clear away everything that swims, flies or scurries round this board. */
-  ambient(on) { this.wild = on; const p = on && this.level === 'p'; for (const T of this.idle) { T.vis = p; T.m.visible = T.s.visible = p; } this.serpent.b.visible = this.serpent.h.visible = p; this.life.show(this.level, on); }
+  ambient(on) { this.wild = on; const p = on && this.level === 'p'; for (const T of this.idle) { T.vis = p; T.m.visible = T.s.visible = p; } this.serpent.b.visible = this.serpent.h.visible = p; this.life.show(this.isPlain ? 'p' : this.level, on && !this.isPlain); }
   /** The flagstaff astern only appears in a finale. 'b': the Navy's ensign. 'w': black over the Navy's board, or red ("no quarter") over the pirates' own. */
   hoist(side) { this.up = side || false; const J = this.jack; this.staff.visible = !!side; this.flags[1].material.map = side === 'b' ? J.ens : this.level === 'n' ? J.jolly : J.red; this.raise(1); }
   /** Run the flag up the halyard: 0 is down behind the stern gallery, 1 is flying. */
@@ -262,6 +295,7 @@ export class World {
   reset() { this.hoist(false); this.decals.clear(); this.whirl(V3(), 0); for (const v of this.sea.uFr.value) v.w = 0; this.kraken.g.visible = false; this.queue = []; this.tasks.forEach(t => t.done && t.done()); this.tasks = []; this.tents.forEach(t => t.dead || t.dispose()); this.tents = []; for (const s of this.sharks) if (s.state !== 'patrol') { s.state = 'patrol'; s.prey = null; } }
   update(dt, rdt) {
     this.t += dt; const t = this.t; this.sea.uT.value = this.sky.uT.value = t; for (const v of this.sea.uFr.value) v.w = Math.max(0, v.w - dt * .11); this.lant.forEach((l, i) => { const f = 1 + .14 * Math.sin(t * 13 + i * 4) + .1 * Math.sin(t * 27 + i); l.intensity = (this.level === 'n' ? 4.5 : 9) * f; for (let k = i; k < this.flames.length; k += 2) this.flames[k].scale.setScalar(f); }); this.spots.forEach((s, i) => { if (this.stage) { s.target.position.copy(this.stage); return; } s.target.position.x = (i ? 3 : -3) + Math.sin(t * .35 + i * 2) * 3; s.target.position.z = -4 + Math.cos(t * .28 + i) * 2.4; });
+    if (this.isPlain) { this.tents = this.tents.filter(T => !T.dead); for (const T of this.tents) T.update(dt); this.tasks = this.tasks.filter(x => { x.t += dt; if (x.t < 0) return true; x.fn(clamp(x.t / x.d), x.t); if (x.t >= x.d) { x.done && x.done(); return false; } return true; }); return; }
     if (this.level === 'n') this._drill(t); else for (const f of this.sails) { const p = f.geometry.attributes.position, r = f.userData.rest; for (let i = 0; i < p.count; i++) p.setZ(i, r[i * 3 + 2] + Math.sin(t * 2.1 + r[i * 3] * 1.3 + r[i * 3 + 1]) * .09 * -r[i * 3 + 1]); p.needsUpdate = true; } this.life.update(dt); const storm = this.level === 'p'; if (storm) this.light -= dt; let fl = this.sky.uFlash.value; if (this.light < 0) { this.light = rand(9, 22); fl = 1; this.audio.sfx('thunder', { v: rand(.25, .5), d: rand(.4, 1.4) }); } fl *= Math.exp(-dt * 5) * (fl > .2 && Math.random() < .1 ? 1.5 : 1); this.sky.uFlash.value = this.sea.uFlash.value = Math.min(fl, 1.2); this.moon.intensity = this.moonI + fl * 3;
     for (const f of this.flags) { const p = f.geometry.attributes.position, r = f.userData.rest; for (let i = 0; i < p.count; i++) { const x = r[i * 3]; p.setZ(i, Math.sin(x * 3.2 - t * 6) * .13 * x); p.setY(i, r[i * 3 + 1] - x * x * .04); } p.needsUpdate = true; f.geometry.computeVertexNormals(); }
     this.fogP += dt; if (this.fogP > .32) { this.fogP = 0; const s = pick([1, -1]), z = rand(-13, 13); this.vfx.puff(Math.random() < .5 ? V3(s * rand(11, 17), WATER_Y + .5, z) : V3(z, WATER_Y + .5, s * rand(11, 17)), 1, { sp: .5, size: 4.5, life: 7, col: storm ? [.24, .28, .31] : [.5, .47, .45], a: storm ? .13 : .06, rise: .1, grow: .6 }); if (storm) this.vfx.puff(this.wreck.clone().add(V3(rand(-3, 3), 2, 0)), 1, { sp: .6, size: 4, life: 5, col: [.05, .045, .045], a: .6, rise: 3 }); if (storm) this.vfx.sparks(this.wreck.clone().add(V3(rand(-4, 4), 1.6, 0)), 3, 2, [3, 1.1, .2], { life: .9, size: 1.7, grav: 2 }); } this.wl.intensity = storm ? 420 + 150 * Math.sin(t * 9) * Math.sin(t * 5.3) : 0;

@@ -41,6 +41,12 @@ select{padding-right:6px}select option{background:#1c2125}
 fieldset{border:0;padding:0;margin:0 0 18px;display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}legend{position:absolute;clip-path:inset(50%)}
 fieldset label{cursor:pointer;position:relative}fieldset input{position:absolute;opacity:0}fieldset span{display:block;padding:11px 14px;border:1px solid var(--line);border-radius:4px;background:#0005;color:var(--dim);height:100%}fieldset b{display:block;font:400 22px/1.1 "Pirata One",serif;color:var(--ink)}fieldset label:hover span{border-color:var(--brass-d)}fieldset input:checked+span{border-color:var(--brass);background:#5a0d1466;color:#e0cda4}fieldset input:focus-visible+span{outline:2px solid #ffcf70;outline-offset:2px}
 #deckpick span{min-height:0}.card.wide h2{margin:2px 0 8px}
+.plain-row{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.plain-row span{padding:9px 10px;font-size:13px}.plain-row b{font-size:19px}
+.sw{display:inline-block;width:22px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:7px;border:1px solid #fff3}
+.sw-classic{background:linear-gradient(135deg,#eeeed2 50%,#769656 50%)}
+.sw-pirate{background:linear-gradient(135deg,#ead9b9 50%,#7a2b24 50%)}
+.sw-navy{background:linear-gradient(135deg,#e4ecf5 50%,#2d4d78 50%)}
 .btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.go{font-size:19px;font-weight:600;padding:10px 30px;background:linear-gradient(180deg,#b01a25,#6b0c14);border-color:#e0584e}.go:hover:not(:disabled){background:linear-gradient(180deg,#cd2531,#84101a)}
 .warn{color:var(--dim);font-size:13px;margin:18px 0 0}.warn b{color:#f0e2c4;border:1px solid;padding:0 5px;margin-right:6px;font-weight:600}
 #promos{display:grid;grid-template-columns:1fr 1fr;gap:10px}#promos button{padding:10px;font-size:17px}#promos big{display:block;font:40px/1 "Segoe UI Symbol",serif;color:var(--brass)}
