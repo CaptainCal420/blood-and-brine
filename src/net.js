@@ -13,12 +13,15 @@ let lib; const loadPeer = () => lib ||= new Promise((ok, no) => { const s = docu
 const TE = new TextEncoder(), TD = new TextDecoder();
 function mqttLen(n) { const o = []; do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 0x80; o.push(b); } while (n > 0); return o; }
 function mqttStr(s) { const b = TE.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
-function mqttPkt(type, body) { return new Uint8Array([type, ...mqttLen(body.length), ...body]); }
+function mqttPkt(type, body) {
+  const len = mqttLen(body.length), out = new Uint8Array(1 + len.length + body.length);
+  out[0] = type; out.set(len, 1); out.set(body, 1 + len.length); return out;
+}
 
 export class MqttRoom {
   constructor(topic, clientId, { onOpen, onMessage, onError } = {}) {
     this.topic = topic; this.cid = clientId; this.cb = { onOpen, onMessage, onError };
-    this.ready = false; this.closed = false; this.idx = 0; this.queue = []; this.ping = null; this.ws = null;
+    this.ready = false; this.closed = false; this.idx = 0; this.queue = []; this.ping = null; this.ws = null; this._rx = new Uint8Array(0);
     this._connect();
   }
   _connect() {
@@ -30,17 +33,25 @@ export class MqttRoom {
     const guard = setTimeout(() => { if (!opened && ws === this.ws) { try { ws.close(); } catch { /* ignore */ } } }, 6000);
     ws.onopen = () => {
       if (ws !== this.ws || this.closed) return;
+      this._rx = new Uint8Array(0);
       ws.send(mqttPkt(0x10, [...mqttStr('MQTT'), 4, 0x02, 0, 30, ...mqttStr(this.cid)]));
     };
     ws.onmessage = ev => {
       if (ws !== this.ws || this.closed) return;
-      const buf = new Uint8Array(ev.data);
+      const chunk = new Uint8Array(ev.data);
+      const buf = new Uint8Array(this._rx.length + chunk.length);
+      buf.set(this._rx, 0); buf.set(chunk, this._rx.length);
       let pos = 0;
       while (pos < buf.length) {
+        const start = pos;
         const hdr = buf[pos++];
-        let mul = 1, rem = 0, b;
-        do { if (pos >= buf.length) return; b = buf[pos++]; rem += (b & 127) * mul; mul *= 128; } while ((b & 128) !== 0);
-        const end = pos + rem; if (end > buf.length) return;
+        let mul = 1, rem = 0, b, okLen = false;
+        while (pos < buf.length) {
+          b = buf[pos++]; rem += (b & 127) * mul; mul *= 128;
+          if ((b & 128) === 0) { okLen = true; break; }
+        }
+        if (!okLen || pos + rem > buf.length) { pos = start; break; }
+        const end = pos + rem;
         const type = hdr >> 4;
         if (type === 2) { // CONNACK
           opened = true; clearTimeout(guard);
@@ -58,6 +69,7 @@ export class MqttRoom {
         }
         pos = end;
       }
+      this._rx = pos < buf.length ? buf.slice(pos) : new Uint8Array(0);
     };
     const retry = () => {
       clearTimeout(guard); clearInterval(this.ping); this.ready = false;
@@ -71,9 +83,11 @@ export class MqttRoom {
   }
   publish(text) {
     if (this.closed) return;
-    if (!this.ready || !this.ws || this.ws.readyState !== 1) { this.queue.push(text); return; }
-    const body = [...mqttStr(this.topic), ...TE.encode(text)];
-    try { this.ws.send(mqttPkt(0x30, body)); } catch { this.queue.push(text); }
+    if (!this.ready || !this.ws || this.ws.readyState !== 1) { if (this.queue.length < 24) this.queue.push(text); return; }
+    const tb = TE.encode(this.topic), pb = TE.encode(text);
+    const body = new Uint8Array(2 + tb.length + pb.length);
+    body[0] = tb.length >> 8; body[1] = tb.length & 255; body.set(tb, 2); body.set(pb, 2 + tb.length);
+    try { this.ws.send(mqttPkt(0x30, body)); } catch { if (this.queue.length < 24) this.queue.push(text); }
   }
   close() {
     this.closed = true; this.ready = false; clearInterval(this.ping);
@@ -197,7 +211,16 @@ export class Net {
     if (!this.host && d.t === 'full') { this.leave(true); this.stage('pick', 'That battle already has two captains.'); return; }
     this.seen = Date.now();
     if (d.t === 'pid' && d.id) { this.farPeerId = d.id; this._publish(true); return; }
-    if (d.t === 'av') { this.far = { cam: !!d.cam, mic: !!d.mic }; return this._panel(); }
+    if (d.t === 'vf' && typeof d.d === 'string' && d.d.startsWith('data:image/jpeg;base64,')) {
+      this.far.cam = true; this.farRelayTs = Date.now();
+      const img = $('farimg'); if (img && !this.farRtcLive) { img.src = d.d; img.hidden = false; }
+      return this._panel();
+    }
+    if (d.t === 'av') {
+      this.far = { cam: !!d.cam, mic: !!d.mic };
+      if (!this.far.cam) { this.farRelayTs = 0; const img = $('farimg'); if (img) { img.hidden = true; img.removeAttribute('src'); } }
+      return this._panel();
+    }
     if (d.t === 'game' && !this.host) { this.friend = d.from; if (d.pid) this.farPeerId = d.pid; return this._adopt(d); }
     if (!this.live && this.n) { this.live = true; this.note = null; this._panel(); }
     if (!this.live) return;
@@ -246,14 +269,31 @@ export class Net {
       if (!this.on) { s.getTracks().forEach(x => x.stop()); return; } for (const x of s.getTracks()) { const k = x.kind === 'video' ? 'cam' : 'mic'; t[k] = x; this.av[k] = true; x.onended = () => { if (t[k] === x) { t[k] = null; this.av[k] = false; this._share(); } }; } }
     catch (e) { this.mediaNote = e.name === 'NotAllowedError' ? 'Your browser blocked it. Allow it from the icon beside the address.' : e.name === 'NotFoundError' ? `No ${video ? 'camera' : 'microphone'} found.` : `Could not start the ${video ? 'camera' : 'microphone'}. Is another app using it?`; } finally { this.asking = false; } this._share();
   }
-  _share() { const s = $('selfcam'), c = this.tracks && this.tracks.cam; if (c) { if (!s.srcObject || s.srcObject.getVideoTracks()[0] !== c) s.srcObject = new MediaStream([c]); } else s.srcObject = null; this.send({ t: 'av', ...this.av }); this._publish(); this._panel(); }
+  _share() { const s = $('selfcam'), c = this.tracks && this.tracks.cam; if (c) { if (!s.srcObject || s.srcObject.getVideoTracks()[0] !== c) s.srcObject = new MediaStream([c]); s.play().catch(() => { }); this._startRelayCam(); } else { s.srcObject = null; this._stopRelayCam(); } this.send({ t: 'av', ...this.av }); this._publish(); this._panel(); }
+  _startRelayCam() {
+    if (this._vfTimer) return;
+    const cv = this._vfCanvas ||= Object.assign(document.createElement('canvas'), { width: 240, height: 150 });
+    const ctx = cv.getContext('2d');
+    this._vfTimer = setInterval(() => {
+      if (!this.on || !this.live || !this.av.cam) return;
+      const v = $('selfcam');
+      if (!v || v.readyState < 2 || !v.videoWidth) return;
+      const vw = v.videoWidth, vh = v.videoHeight, tr = cv.width / cv.height, vr = vw / vh;
+      let sx = 0, sy = 0, sw = vw, sh = vh;
+      if (vr > tr) { sw = vh * tr; sx = (vw - sw) / 2; } else { sh = vw / tr; sy = (vh - sh) / 2; }
+      ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+      const dataUrl = cv.toDataURL('image/jpeg', 0.55);
+      if (dataUrl.length < 28000) this.send({ t: 'vf', d: dataUrl });
+    }, 240);
+  }
+  _stopRelayCam() { if (this._vfTimer) { clearInterval(this._vfTimer); this._vfTimer = null; } }
   _publish(fresh) {
     const t = this.tracks || {}, S = this.senders; if (!this.live || !this.peer || !this.peer.open || !this.farPeerId) return; if (this.out && !fresh && ['cam', 'mic'].every(k => !t[k] || S[k])) { for (const k of ['cam', 'mic']) if (S[k] && S[k].track !== (t[k] || null)) S[k].replaceTrack(t[k] || null).catch(() => this._publish(true)); return; }
     if (this.out) { const o = this.out; this.out = null; o.close(); } const list = [t.mic, t.cam].filter(Boolean); if (!list.length) return; const c = this.out = this.peer.call(this.farPeerId, new MediaStream(list)); if (!c) return; this.senders = {}; const find = () => { for (const s of c.peerConnection ? c.peerConnection.getSenders() : []) if (s.track) this.senders[s.track.kind === 'video' ? 'cam' : 'mic'] = s; }; find(); setTimeout(find, 0); c.on('error', () => { if (this.out === c) this.out = null; });
   }
-  _incoming(c) { if (!this.live) return c.close(); c.answer(); c.on('stream', s => { const o = this.inn; this.inn = c; const v = $('farcam'); if (v.srcObject !== s) { v.srcObject = s; v.volume = this.vol ?? 1; v.play().catch(() => { }); } if (o && o !== c) o.close(); this._panel(); }); c.on('close', () => { if (this.inn === c) { this.inn = null; $('farcam').srcObject = null; } }); }
-  _hang() { for (const k of ['out', 'inn']) { const c = this[k]; this[k] = null; if (c) c.close(); } this.senders = {}; $('farcam').srcObject = null; }
-  _stopMedia() { for (const k in this.tracks || {}) if (this.tracks[k]) this.tracks[k].stop(); this.tracks = {}; this.av = { cam: false, mic: false }; $('selfcam').srcObject = null; this.mediaNote = null; }
+  _incoming(c) { if (!this.live) return c.close(); c.answer(); c.on('stream', s => { const o = this.inn; this.inn = c; const v = $('farcam'); if (v.srcObject !== s) { v.srcObject = s; v.volume = this.vol ?? 1; v.play().catch(() => { }); } this.farRtcLive = s.getVideoTracks().length > 0; if (this.farRtcLive) { const img = $('farimg'); if (img) img.hidden = true; } if (o && o !== c) o.close(); this._panel(); }); c.on('close', () => { if (this.inn === c) { this.inn = null; this.farRtcLive = false; $('farcam').srcObject = null; this._panel(); } }); }
+  _hang() { for (const k of ['out', 'inn']) { const c = this[k]; this[k] = null; if (c) c.close(); } this.senders = {}; this.farRtcLive = false; this.farRelayTs = 0; $('farcam').srcObject = null; const img = $('farimg'); if (img) { img.hidden = true; img.removeAttribute('src'); } }
+  _stopMedia() { this._stopRelayCam(); for (const k in this.tracks || {}) if (this.tracks[k]) this.tracks[k].stop(); this.tracks = {}; this.av = { cam: false, mic: false }; $('selfcam').srcObject = null; this.mediaNote = null; }
   volume(v) { this.vol = v; $('farcam').volume = v; }
   // ------------------------------------------------------------ panel
   _ui() {
@@ -265,7 +305,8 @@ export class Net {
   }
   _panel() {
     $('call').hidden = !this.on || !this.n; const over = this.g.over; for (const b of document.querySelectorAll('[data-av]')) { const k = b.dataset.av, v = this.av[k]; b.classList.toggle('lit', v); b.setAttribute('aria-pressed', v); b.textContent = k === 'cam' ? (v ? 'Camera on' : 'Camera off') : v ? 'Mic on' : 'Mic off'; }
-    $('farcam').classList.toggle('dark', !this.far.cam); $('faces').classList.toggle('solo', this.av.cam && !this.far.cam); $('nocam').hidden = this.far.cam; $('nocam').textContent = !this.live ? 'Not connected' : this.far.mic ? 'Voice only' : 'Camera is off'; $('selfcam').hidden = !this.av.cam; $('callstate').textContent = this.mediaNote || (this.live ? (this.note || 'Your friend is aboard') : this.note || 'Reconnecting…'); $('callstate').classList.toggle('bad', !this.live || !!this.mediaNote); $('lobbyav').textContent = this.mediaNote || '';
+    const hasFarVid = !!(this.far.cam && (this.farRtcLive || (this.farRelayTs && Date.now() - this.farRelayTs < 6000)));
+    $('farcam').classList.toggle('dark', !(this.far.cam && this.farRtcLive)); $('faces').classList.toggle('solo', this.av.cam && !hasFarVid); $('nocam').hidden = hasFarVid; $('nocam').textContent = !this.live ? 'Not connected' : this.far.cam ? 'Connecting camera…' : this.far.mic ? 'Voice only' : 'Camera is off'; $('selfcam').hidden = !this.av.cam; $('callstate').textContent = this.mediaNote || (this.live ? (this.note || 'Your friend is aboard') : this.note || 'Reconnecting…'); $('callstate').classList.toggle('bad', !this.live || !!this.mediaNote); $('lobbyav').textContent = this.mediaNote || '';
     const R = $('resign'), D = $('draw'), Q = $('quit'); R.hidden = over; if (!R.dataset.sure) R.textContent = 'Resign'; if (!Q.dataset.sure) Q.textContent = 'Leave'; D.textContent = over ? (this.again.me ? 'Waiting…' : 'Rematch') : this.drawAsk === 'me' ? 'Draw offered' : 'Offer draw'; D.disabled = !this.live || (over ? !!this.again.me : !!this.drawAsk); const them = over ? this.again.them && !this.again.me : this.drawAsk === 'them'; $('ask').hidden = !them; $('asktext').textContent = over ? 'Your friend wants a rematch.' : 'Your friend offers a draw.'; $('askyes').textContent = over ? 'Fight again' : 'Accept'; $('askno').hidden = over;
     const A = $('again'); if (this.on) { A.textContent = this.again.me ? 'Waiting for your friend…' : this.again.them ? 'Accept rematch' : 'Offer a rematch'; A.disabled = !this.live || !!this.again.me; } else { A.textContent = 'Fight again'; A.disabled = false; } if (this.g.started) this.g.refresh();
   }
