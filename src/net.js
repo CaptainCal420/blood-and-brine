@@ -30,7 +30,16 @@ export class Net {
   async _dial() {
     if (!this.on || this.dialing) return; this.dialing = true; clearTimeout(this.redial); const mine = this.code;
     try {
-      const P = await loadPeer(); if (!this.on || this.code !== mine) return; const opts = window.BB_PEER || {};
+      const P = await loadPeer(); if (!this.on || this.code !== mine) return;
+      const defaultIce = [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.cloudflare.com:3478' },
+        { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+        { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' },
+      ];
+      const opts = window.BB_PEER || { config: { iceServers: defaultIce, iceCandidatePoolSize: 4 } };
       if (this.peer && !this.peer.destroyed && this.peer.disconnected) this.peer.reconnect();
       else if (!this.peer || this.peer.destroyed) {
         const p = this.peer = this.host ? new P(PRE + this.code, opts) : new P(opts); p.on('open', () => { if (p !== this.peer) return; if (this.host) { if (!this.n) this.stage('wait', 'Waiting for your friend to join…'); } else this._call(); });
@@ -46,7 +55,7 @@ export class Net {
   }
   _say(t) { if (!$('lobby').hidden) $('lobbymsg').textContent = t; this.note = t; this._panel(); }
   // ------------------------------------------------------------ the line
-  _call() { if (this.live || !this.peer || !this.peer.open) return; const c = this.peer.connect(PRE + this.code, { reliable: true, serialization: 'json' }); this._wire(c, () => { this.conn = c; this.seen = Date.now(); c.send(this._hi()); }); clearTimeout(this.redial); this.redial = setTimeout(() => { if (!this.live) { c.close(); this._call(); this._again(8000); } }, 9000); }
+  _call() { if (this.live || !this.peer || !this.peer.open) return; this._say('Connecting to your friend…'); const c = this.peer.connect(PRE + this.code, { reliable: true, serialization: 'json' }); this._wire(c, () => { this.conn = c; this.seen = Date.now(); this._say('Connected! Starting battle…'); c.send(this._hi()); }); clearTimeout(this.redial); this.redial = setTimeout(() => { if (!this.live) { this._say('Still connecting (retrying via relay)…'); try { c.close(); } catch { /* ignore */ } this._call(); } }, 15000); }
   _greet(c) { this._wire(c, () => { }); }
   _wire(c, open) { c.on('open', open); c.on('data', d => { try { this._hear(c, d); } catch (e) { console.warn('bad message', e); } }); c.on('close', () => c === this.conn && this._lost()); c.on('error', () => c === this.conn && this._lost()); }
   _lost() { if (!this.conn) return; const c = this.conn; this.conn = null; this.live = false; this.far = { cam: false, mic: false }; this._hang(); try { c.close(); } catch { /* gone */ } this.note = null; this._panel(); if (!this.host) this._again(1200); else this._dial(); }
