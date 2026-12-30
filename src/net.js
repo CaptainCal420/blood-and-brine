@@ -243,7 +243,7 @@ export class Net {
     const c = replay(d.moves); if (!c || !['w', 'b'].includes(d.color) || !Number.isInteger(d.n)) return; if (!this.live) this._up(); const same = d.n === this.n && this.moves.length <= d.moves.length && this.moves.every((m, i) => m === d.moves[i]); const r = d.result, ok = r && ((r.why === 'resign' && ['w', 'b'].includes(r.loser)) || r.why === 'draw');
     this.n = d.n; this.color = d.color; this.moves = d.moves; this.end = typeof d.end === 'string' ? d.end : null; this.result = ok ? { why: r.why, loser: r.loser } : null; if (same) { this.save(); this._panel(); this.pump(); } else this._begin();
   }
-  _begin() { this.again = {}; this.drawAsk = null; this.note = null; this.save(); this.stage(null); this._panel(); this.work = this.work.then(async () => { this.hold = true; try { await this.g.begin(this.color, this.moves.slice(), this.end); } finally { this.hold = false; } this._panel(); this.pump(); }).catch(e => console.error(e)); }
+  _begin() { this.again = {}; this.drawAsk = null; this.note = null; this.save(); this.stage(null); this._panel(); if (this.av.cam) { const s = $('selfcam'); if (s && s.srcObject) s.play().catch(() => { }); this._startRelayCam(); } this.work = this.work.then(async () => { this.hold = true; try { await this.g.begin(this.color, this.moves.slice(), this.end); } finally { this.hold = false; } this._panel(); this.pump(); }).catch(e => console.error(e)); }
   /** A legal move by the other side joins the record; the board catches up when it is free. */
   _theirs(m) { if (this.result || typeof m !== 'string' || !MOVE.test(m)) return false; const c = replay(this.moves); if (!c || c.turn() === this.color || c.isGameOver() || !replay([...this.moves, m])) return false; this.moves.push(m); this.drawAsk = this.note = null; this.save(); this._panel(); this.pump(); if (document.hidden) document.title = 'Your move! ' + this.title; return true; }
   /** Called for every move the board makes; only ones not yet on record are ours to send. */
@@ -272,19 +272,21 @@ export class Net {
   _share() { const s = $('selfcam'), c = this.tracks && this.tracks.cam; if (c) { if (!s.srcObject || s.srcObject.getVideoTracks()[0] !== c) s.srcObject = new MediaStream([c]); s.play().catch(() => { }); this._startRelayCam(); } else { s.srcObject = null; this._stopRelayCam(); } this.send({ t: 'av', ...this.av }); this._publish(); this._panel(); }
   _startRelayCam() {
     if (this._vfTimer) return;
-    const cv = this._vfCanvas ||= Object.assign(document.createElement('canvas'), { width: 240, height: 150 });
+    const cv = this._vfCanvas ||= Object.assign(document.createElement('canvas'), { width: 200, height: 125 });
     const ctx = cv.getContext('2d');
     this._vfTimer = setInterval(() => {
       if (!this.on || !this.live || !this.av.cam) return;
       const v = $('selfcam');
-      if (!v || v.readyState < 2 || !v.videoWidth) return;
+      if (!v || !v.srcObject) return;
+      if (v.paused) v.play().catch(() => { });
+      if (v.readyState < 2 || !v.videoWidth) return;
       const vw = v.videoWidth, vh = v.videoHeight, tr = cv.width / cv.height, vr = vw / vh;
       let sx = 0, sy = 0, sw = vw, sh = vh;
       if (vr > tr) { sw = vh * tr; sx = (vw - sw) / 2; } else { sh = vw / tr; sy = (vh - sh) / 2; }
       ctx.drawImage(v, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
-      const dataUrl = cv.toDataURL('image/jpeg', 0.55);
-      if (dataUrl.length < 28000) this.send({ t: 'vf', d: dataUrl });
-    }, 240);
+      const dataUrl = cv.toDataURL('image/jpeg', 0.52);
+      if (dataUrl.length < 32000) this.send({ t: 'vf', d: dataUrl });
+    }, 250);
   }
   _stopRelayCam() { if (this._vfTimer) { clearInterval(this._vfTimer); this._vfTimer = null; } }
   _publish(fresh) {
