@@ -42,6 +42,30 @@ function glyphSprite(color, type) {
 }
 /** The whole stand as the symbol: a disc-filling chess glyph, or a big round shield on the near wall of a gun tower. */
 const standM = {}, standG = new THREE.CircleGeometry(1, 64), STAND = 1.24, BACK = .55, SMALL = .8, INSIDE = .95, FIT = {}; // BACK: the figure stands at the far edge so its symbol shows
+const classicM = {}, classicG = new THREE.PlaneGeometry(1.78, 1.78);
+function classicTop(color, type) {
+  const k = color + type; if (!classicM[k]) {
+    const N = 512, [c, g] = canvas(N), isW = color === 'w';
+    g.clearRect(0, 0, N, N);
+    const glyph = GLYPH[type] + '\uFE0E';
+    g.font = '410px "Segoe UI Symbol","DejaVu Sans",serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.save();
+    g.shadowColor = 'rgba(0,0,0,0.38)'; g.shadowBlur = 14; g.shadowOffsetY = 8;
+    g.lineJoin = 'round';
+    if (isW) {
+      g.lineWidth = 22; g.strokeStyle = '#1b1b1b'; g.strokeText(glyph, N / 2, N / 2 + 12);
+      g.fillStyle = '#ffffff'; g.fillText(glyph, N / 2, N / 2 + 12);
+    } else {
+      g.lineWidth = 14; g.strokeStyle = 'rgba(255,255,255,0.42)'; g.strokeText(glyph, N / 2, N / 2 + 12);
+      g.fillStyle = '#181818'; g.fillText(glyph, N / 2, N / 2 + 12);
+    }
+    g.restore();
+    const x = canvasTex(c); x.anisotropy = 8;
+    classicM[k] = new THREE.MeshBasicMaterial({ map: x, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+  }
+  const p = new THREE.Mesh(classicG, classicM[k]); p.rotation.order = 'YXZ'; p.renderOrder = 6; p.visible = false; return p;
+}
 function standTop(color, type) {
   const k = color + type; if (!standM[k]) {
     const N = 512, [c, g] = canvas(N), royal = type === 'k' || type === 'q', bg = royal ? '#e8b23e' : color === 'w' ? '#cfae74' : '#1c3672', ink = royal ? (color === 'w' ? '#121115' : '#8e0f18') : color === 'w' ? '#2c160a' : '#c9ccd0';
@@ -78,7 +102,7 @@ export class Piece {
       this.home.set(0, t.bastion === 'ship' ? .45 : .34, t.bastion === 'ship' ? -.42 : -.34); this.rig.position.copy(this.home); this.base.visible = false;
     }
     this.root.rotation.y = color === 'w' ? PI : 0; this.facing = this.root.rotation.y; this.phase = rand(6); this.busy = false; this.apply();
-    this.mark = glyphSprite(color, type); this.mark.position.y = t.bastion ? 3.3 : 2.1 * t.scale + 1.1 + (type === 'k' ? .15 : 0); this.root.add(this.mark); this.plate = standTop(color, type); this.root.add(this.plate);
+    this.mark = glyphSprite(color, type); this.mark.position.y = t.bastion ? 3.3 : 2.1 * t.scale + 1.1 + (type === 'k' ? .15 : 0); this.root.add(this.mark); this.plate = standTop(color, type); this.root.add(this.plate); this.classicTile = classicTop(color, type); this.root.add(this.classicTile);
     this.hit = new THREE.Mesh(new THREE.CylinderGeometry(.6, .7, 2.2, 8), new THREE.MeshBasicMaterial({ visible: false })); this.hit.position.y = 1.1; this.hit.userData.piece = this; this.root.add(this.hit); this.muzzleO = null;
   }
   /** Weapons away (true) while the board is in play, or in hand (false) for the cinematics. */
@@ -90,8 +114,18 @@ export class Piece {
   /** Where the hands go to fetch, or put back, what is stowed. */
   grab() { const S = STOW[this.key], over = { armR: [-2.5, .1, -.3], foreR: [-1.9, 0, 0] }, r = S.wR, q = { ik: 0, ...(r ? r.on === 'upper' ? over : { armR: [-.5, .55, 0], foreR: [-1.15, .75, 0] } : { armR: [-.2, 0, -.1], foreR: [-1.0, .4, 0] }) }; if (S.wL) Object.assign(q, S.wL.on === 'upper' ? { armL: [-2.5, -.1, .3], foreL: [-1.9, 0, 0] } : { armL: [-.5, -.55, 0], foreL: [-1.15, -.75, 0] }); return q; }
   /** Where the symbol shows: 'head', 'base' or 'off'. board: play size, small enough for every weapon to stay inside the square; false is the full size the cinematics are staged at. */
-  symbol(mode, board = true, bare = false) {
-    if (board) { this.stow(true); if (!this.busy) this.resetPose(); } this.bare = bare; if (bare) this.base.visible = false; else if (board) this.base.visible = !this.bast; // bare: symbols are off, so no stand either
+  symbol(mode, board = true, bare = false, classic2d = false) {
+    if (board) { this.stow(true); if (!this.busy) this.resetPose(); } this.bare = bare;
+    const flat = !!(board && classic2d);
+    this.classicTile.visible = flat;
+    this.rig.visible = !flat;
+    if (this.bast) this.bast.visible = !flat;
+    if (flat) {
+      this.base.visible = false; this.mark.visible = false; this.plate.visible = false;
+      this.size = 1; this.root.scale.setScalar(1); this.hit.scale.set(1.2, 1, 1.2);
+      return;
+    }
+    if (bare) this.base.visible = false; else if (board) this.base.visible = !this.bast; // bare: symbols are off, so no stand either
     const on = mode === 'base', S = this.size = board ? SMALL : 1, k = (on ? STAND : 1) / S; this.mark.visible = mode === 'head'; this.plate.visible = on; this.root.scale.setScalar(S); this.base.scale.set(k, 1 / S, k); this.mark.scale.setScalar((this.type === 'k' || this.type === 'q' ? .62 : .5) / S); this.hit.scale.set(1 / S, 1, 1 / S); this.fit(0, 0);
   }
   /** Shift the figure towards (x, z), as far as it can go with its weapons still inside the square. */
@@ -106,6 +140,12 @@ export class Piece {
   }
   /** Keep the stand symbol the right way up for the viewer, with the figure behind it. */
   turnPlate(yaw) {
+    if (this.classicTile.visible) {
+      const a = yaw - this.root.rotation.y;
+      this.classicTile.position.set(0, .055, 0);
+      this.classicTile.rotation.set(-PI / 2, a, 0);
+      return;
+    }
     if (!this.plate.visible) return; const P = this.plate, S = this.size, w = this.bast ? Math.round(yaw / (PI / 2)) * PI / 2 : yaw, a = w - this.root.rotation.y, x = Math.sin(a), z = Math.cos(a);
     if (this.bast) { const o = this.bast.position; P.scale.setScalar(.62); P.position.set(o.x + x * .98, .5, o.z + z * .98); P.rotation.set(-.5, a, 0); } else { P.scale.setScalar(.915 / S); P.position.set(0, .1 / S, 0); P.rotation.set(-PI / 2, a, 0); this.fit(-x * BACK, -z * BACK); }
   }
