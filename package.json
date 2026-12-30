@@ -1,0 +1,1 @@
+{"name":"blood-and-brine","version":"1.0.0","private":true,"type":"module","description":"Blood & Brine: Calico's Reckoning - 3D battle chess","scripts":{"start":"node serve.mjs","test":"node tests/verify.mjs"},"devDependencies":{"chess.js":"^1.4.0","peer":"^1.0.2","peerjs":"^1.5.5","playwright":"^1.58.0","stockfish":"^18.0.5","three":"^0.172.0"}}

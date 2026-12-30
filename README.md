@@ -1,0 +1,26 @@
+# Blood & Brine: Calico's Reckoning
+
+**Play it: https://captaincal420.github.io/blood-and-brine/** (Mature 17+: blood, gore and dismemberment)
+
+## Running it yourself
+Double-click `PLAY.bat` (needs Node.js). It serves the game at http://localhost:8420 and opens Chrome.
+The page must be served; opening index.html directly will not work, because browsers block modules and WASM from file://.
+
+- Click a piece, then a square. Or type a move such as `Nf3`.
+- Headgear colour tells you the piece on both sides: king gold, queen purple, bishop green, knight orange, rook blue, pawn red.
+- Free camera: scroll or pinch zooms on whatever is under the pointer, drag turns, right-drag or arrow keys move, `+`/`-` zoom. `C` or **Reset camera** returns to the default view. `Space` skips a kill-cam, `U` undo, `F` flip, `M` cycles the piece symbols (above heads, on stands, off), `H` hides or shows the display. On stands turns each piece's whole stand into its chess symbol. Off removes the stands too.
+- Cinematic kill-cams run about 8 to 10 seconds; Fast gore and Skip are much shorter.
+- When the pirates win, the Lord Admiral walks the plank. There are seven creatures; none repeats until you have seen them all. Space skips it. Captain Calico directs it from his chair.
+- When the Navy wins, Captain Calico is hanged while the White Ensign is raised. The big flag and the chair only appear in these endings.
+- Blood fades by about half every 9 seconds (scorch marks every 45). Body parts stay.
+- Two boards, picked on the start screen or under Board on the bottom bar (switch any time, the choice is remembered): Pirate (storm, black sails, ghost sharks, rats, parrot) and Navy (clear dawn, dolphins, whale, gulls, ship's cat, gun drill).
+- Gore, kill-cam speed and AI level are on the bottom bar. Volumes, your own music and quality are under Sound & view.
+
+`npm test` runs the headless Chrome checks (about three minutes; needs `npm install` and Chrome).
+
+Third-party software and licences: see [CREDITS.md](CREDITS.md). The bundled Stockfish files are GPLv3.
+
+## Playing online
+- Choose **Play a friend online**, create an invite link and send it. Moves, voice and video go directly between the two browsers (WebRTC); the free public PeerJS service only introduces them. Nothing is recorded.
+- The game must be served over https for a friend to join and for their camera to work. Any static host will do; there is no server code.
+- `src/net.js` holds it all. The host's move record settles disagreements, every incoming move is checked for legality, and a dropped line or page reload rejoins. `node tests/online.mjs` plays two browsers against each other (`--live` uses the public service).

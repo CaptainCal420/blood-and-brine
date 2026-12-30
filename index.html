@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blood & Brine: Calico's Reckoning</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23500a10'/><text x='16' y='25' font-size='24' text-anchor='middle' fill='%23e0a83a'>&#9818;</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","chess.js":"./vendor/chess.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D chess board"></canvas>
+<div id="bars" aria-hidden="true"><i></i><i></i></div>
+<div id="hitflash" aria-hidden="true"></div>
+<div id="killtitle" aria-live="polite"><b></b><span></span></div>
+<button id="skip" hidden>Skip <kbd>Space</kbd></button>
+
+<header id="banner"><span class="flag"></span><div><strong id="turn"></strong><small id="status"></small></div></header>
+
+<aside id="left" class="panel">
+  <h2>Butcher's Bill</h2>
+  <div class="side w"><div class="row"><b>Crimson Tide</b><em id="mw">0</em></div><div class="trophies" id="tw"></div></div>
+  <div class="side b"><div class="row"><b>Royal Navy</b><em id="mb">0</em></div><div class="trophies" id="tb"></div></div>
+  <ol id="log"></ol>
+</aside>
+
+<aside id="right" class="panel">
+  <h2>Ship's Log</h2>
+  <div id="moves" tabindex="0" aria-label="Move list"></div>
+  <form id="order"><input id="san" autocomplete="off" spellcheck="false" placeholder="Type a move, e.g. Nf3" aria-label="Type a move"><button>Send</button></form>
+</aside>
+
+<nav id="bar" class="panel">
+  <button id="new">New game</button><button id="undo">Undo</button><button id="pgn">Copy PGN</button><button id="flip">Flip</button>
+  <span class="sep"></span>
+  <label>Board <select id="deck"><option value="p">Pirate</option><option value="n">Navy</option></select></label>
+  <label>Symbols <select id="marks"><option value="head">Above heads</option><option value="base">On stands</option><option value="off">Off</option></select></label>
+  <label>Gore <select id="gore"><option value="brutal">Brutal</option><option value="standard">Standard</option></select></label>
+  <label>Kill-cam <select id="kc"><option value="cinematic">Cinematic</option><option value="fast">Fast gore</option><option value="skip">Skip</option></select></label>
+  <label>AI <select id="lvl"><option value="0">Powder Monkey</option><option value="1">Deckhand</option><option value="2" selected>Boatswain</option><option value="3">Captain</option><option value="4">Kraken</option></select></label>
+  <span class="sep"></span>
+  <button id="more" aria-expanded="false" aria-controls="drawer">Sound &amp; view</button><button id="hide" title="Hide everything but the board (H)">Hide display</button>
+</nav>
+<button id="home" title="Back to the default camera (C)">Reset camera</button>
+<button id="show" title="Show the display (H)">Show display</button>
+<section id="drawer" class="panel" hidden>
+  <h2>Sound</h2>
+  <label>Master <input type="range" id="v-master" min="0" max="1" step=".01"></label>
+  <label>Music <input type="range" id="v-music" min="0" max="1" step=".01"></label>
+  <label>Weapons &amp; gore <input type="range" id="v-sfx" min="0" max="1" step=".01"></label>
+  <label>Voices <input type="range" id="v-voice" min="0" max="1" step=".01"></label>
+  <label>Your friend <input type="range" id="v-chat" min="0" max="1" step=".01" value="1"></label>
+  <label>Score <select id="score"><option value="orchestra">Orchestra</option><option value="synth">Synth anthem</option><option value="custom">Your own tracks</option></select></label>
+  <div id="stems" hidden>
+    <label>Standoff <input type="file" accept="audio/*" data-stem="0"></label>
+    <label>Slaughter <input type="file" accept="audio/*" data-stem="1"></label>
+    <label>Kraken <input type="file" accept="audio/*" data-stem="2"></label>
+  </div>
+  <h2>View</h2>
+  <label>Quality <select id="quality"><option value="high">High</option><option value="low">Low</option></select></label>
+  <h2>Camera</h2>
+  <p class="hint">Scroll or pinch to zoom in on whatever you point at. Drag to turn, right-drag or arrow keys to move. Press C to reset.</p>
+</section>
+
+<aside id="call" class="panel" aria-label="Online match" hidden>
+  <p id="callstate" aria-live="polite"></p>
+  <div id="faces"><video id="farcam" playsinline autoplay></video><span id="nocam">Camera is off</span><video id="selfcam" playsinline autoplay muted hidden></video></div>
+  <div class="pair"><button data-av="cam">Camera off</button><button data-av="mic">Mic off</button></div>
+  <div class="pair"><button id="resign">Resign</button><button id="draw">Offer draw</button><button id="quit">Leave</button></div>
+  <div id="ask" hidden><span id="asktext"></span><div class="pair"><button id="askyes">Accept</button><button id="askno">Decline</button></div></div>
+</aside>
+
+<div id="lobby" class="modal" hidden><div class="card">
+  <h2>Play a friend online</h2>
+  <div data-stage="pick">
+    <fieldset id="sidepick"><legend>Your side</legend>
+      <label><input type="radio" name="side" value="w" checked><span><b>Pirates</b>Move first.</span></label>
+      <label><input type="radio" name="side" value="b"><span><b>Royal Navy</b>Move second.</span></label>
+      <label class="both"><input type="radio" name="side" value="?"><span><b>Toss a coin</b></span></label>
+    </fieldset>
+    <div class="btns"><button id="mkroom" class="go">Create invite link</button></div>
+    <p class="or">or join with a friend's code</p>
+    <form id="joinform"><input id="joincode" autocomplete="off" spellcheck="false" placeholder="Code or link" aria-label="Friend's code or link"><button>Join</button></form>
+  </div>
+  <div data-stage="wait">
+    <p>Send this link to your friend. The battle starts when they open it.</p>
+    <div id="inviterow"><input id="invite" readonly aria-label="Invite link"><button id="copyinv">Copy link</button></div>
+    <p class="or">Or tell them the code <b id="invcode"></b></p>
+    <p id="localnote" class="warn">You are running the game from your own computer, so this link only works in another window here.</p>
+  </div>
+  <p id="lobbymsg" aria-live="polite"></p>
+  <div data-stage="wait board"><div class="btns"><button data-av="cam">Camera off</button><button data-av="mic">Mic off</button></div><p id="lobbyav"></p></div>
+  <p><button class="lobbyback">Back</button></p>
+</div></div>
+
+<div id="promo" class="modal" hidden><div class="card"><h2>Choose a promotion</h2><div id="promos"></div></div></div>
+
+<div id="over" class="modal" hidden><div class="card"><h1 id="otitle"></h1><p id="otext"></p><div class="btns"><button id="again" class="go">Fight again</button><button id="look">Survey the carnage</button></div></div></div>
+
+<div id="start" class="modal"><div class="card wide">
+  <h1>Blood <i>&amp;</i> Brine</h1><p class="sub">Calico's Reckoning</p>
+  <fieldset id="mode"><legend>Command</legend>
+    <label><input type="radio" name="mode" value="w" checked><span><b>The Crimson Tide</b>Pirates. You move first.</span></label>
+    <label><input type="radio" name="mode" value="b"><span><b>The Royal Navy</b>King's men. You answer.</span></label>
+    <label><input type="radio" name="mode" value="2"><span><b>Two captains</b>Share one screen.</span></label>
+    <label><input type="radio" name="mode" value="0"><span><b>Watch the slaughter</b>Stockfish plays both sides.</span></label>
+    <label class="both"><input type="radio" name="mode" value="o"><span><b>Play a friend online</b>Send a link and fight face to face, with video chat.</span></label>
+  </fieldset>
+  <h2>Choose your board</h2>
+  <fieldset id="deckpick"><legend>Board</legend>
+    <label><input type="radio" name="deck" value="p" checked><span><b>Pirate board</b>Storm, ghost sharks, rats and black sails.</span></label>
+    <label><input type="radio" name="deck" value="n"><span><b>Navy board</b>Clear dawn, dolphins, gulls and gun drill.</span></label>
+  </fieldset>
+  <div class="btns"><button id="go" class="go" disabled>Loading the guns…</button></div>
+  <p class="warn"><b>Mature 17+</b> Intense violence, blood and gore, dismemberment. Set Gore to Standard to tone it down.</p>
+  <p class="cred"><a href="https://github.com/CaptainCal420/blood-and-brine/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits and licences</a></p>
+</div></div>
+<script type="module" src="src/game.js"></script>
+</body>
+</html>
