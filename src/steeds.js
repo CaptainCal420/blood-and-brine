@@ -1,6 +1,6 @@
 // What the knights ride on the board: a white Navy charger, and a black horse in a skull mask for the pirates. The board uses one solid rearing horse; the kill-cams use a jointed one (Mount) that can gallop, rear and stamp.
 import * as THREE from 'three';
-import { Part, inst, C, HAT, cyl, sph, cone, tor } from './models.js?v=3';
+import { Part, inst, C, HAT, cyl, sph, cone, tor } from './models.js?v=4';
 import { E, K, M2, sculpt, line, sheet } from './sculpt.js';
 const PI = Math.PI, B = .017;
 /** Smooth run of capsules through points [x,y,z,r]. */
@@ -16,7 +16,7 @@ function charger(o, legs = true) {
   const body = [...HEAD, ...NECK, E(0, 1.18, .13, .27, .3, .27), K(0, 1.08, .02, 0, .86, -.34, .285, .29), E(0, .84, -.42, .285, .3, .3),
     ...(legs ? [M2(K(.16, .8, -.4, .19, .52, -.2, .19, .125)), M2(K(.19, .52, -.2, .19, .33, -.5, .115, .062)), M2(K(.19, .33, -.5, .19, .1, -.4, .06, .05)), // hind legs, braced
     ...run([[.16, 1.12, .25, .14], [.18, 1.12, .62, .088], [.18, .84, .68, .056], [.18, .74, .6, .05]]), ...run([[-.16, 1.16, .25, .14], [-.18, 1.3, .62, .088], [-.18, 1.06, .78, .056], [-.18, .95, .72, .05]])] : [M2(E(.14, .82, -.4, .18, .22, .22)), M2(E(.14, 1.1, .24, .15, .18, .16))])]; // forelegs pawing the air
-  p.add(sculpt(body, { res: B, k: .07, tint: (x, y, z) => { const m = z > .86 && y < 1.82 ? .62 : 1, l = y < .42 || (z > .5 && y < 1.2) ? .84 : 1; return [m * l, m * l, m * l * 1.03]; } }), coat, 'k'); ears(p, coat, o.ear);
+  p.add(sculpt(body, { res: B, k: .07, tint: (x, y, z) => { const m = z > .86 && y < 1.82 ? .62 : 1, l = y < .42 || (z > .5 && y < 1.2) ? .84 : 1; const g = o.skull ? 1 : 1 - .34 * Math.max(0, Math.min(1, (Math.sin(x * 19 + y * 7) * Math.sin(y * 23 + z * 5) * Math.sin(z * 21 - x * 6) + .12) * 2.2)) * (y > .55 && y < 1.75 ? 1 : .35) - (y < .7 ? .22 : 0); return [m * l * g, m * l * g, m * l * (1.03 * g + .03 * (1 - g))]; } }), coat, 'k'); ears(p, coat, o.ear);
   if (legs) p.two(cyl(.058, .082, .1, 14), hoof, 'k', [.19, .05, -.385]).add(cyl(.052, .076, .1, 14), hoof, 'k', [.18, .69, .565], [.6, 0, 0]).add(cyl(.052, .076, .1, 14), hoof, 'k', [-.18, .9, .685], [.6, 0, 0]);
   if (o.skull) skull(p); else p.two(sph(.034), 0x120c0a, 's', [.138, 2.015, .545]).two(sph(.01), 0xffffff, 'g', [.163, 2.03, .562]);
   for (let i = 0; i < 9; i++) { const t = i / 8, y = 2.17 - t * .86, z = .27 - Math.sin(t * 2.2) * .12 - t * .06, s = i % 2 ? 1 : -1; p.add(lock([s * .02, y, z + .05], [s * .05, y + .02, z - .17], [s * .09, y - .2, z - .27], .1, .75), mane, 'm'); }
@@ -42,7 +42,7 @@ function skull(p) {
   p.add(sculpt([K(0, 2.12, .56, 0, 1.83, 1.0, .1, .05), M2(E(.085, 2.07, .56, .07, .075, .075)), M2(K(.1, 1.97, .62, .05, 1.8, .97, .035, .03)), E(0, 1.79, 1.0, .075, .05, .05), M2(E(.152, 2.02, .575, .05, .05, .055, { sub: 1, k: .015 })), M2(E(.04, 1.85, 1.045, .02, .045, .03, { sub: 1, k: .012 }))], { res: .014, k: .04 }), C.bone, 'k');
   p.two(sph(.044), 0x080404, 'k', [.138, 2.02, .565]).two(sph(.029), new THREE.Color(5, 1.3, .1), 'g', [.162, 2.022, .585]); for (let i = 0; i < 6; i++) p.two(cone(.011, .06, 6), 0xf2ead0, 'k', [.03 + i * .011, 1.735, 1.02 - i * .045], [PI, 0, 0]); p.two(lock([.08, 2.2, .5], [.16, 2.36, .52], [.15, 2.5, .68], .05, 1), 0x2a211c, 'k');
 }
-const NAVY = { coat: 0xf0ece2, mane: 0x1a2444, hoof: 0x23201f, ear: 0xb98a80, cloak: 0xb5121f, trim: C.gold, strap: 0xb5121f }, PIRATE = { coat: 0x35303a, mane: HAT.n, hoof: 0x0d0c0c, ear: 0x5a2a20, cloak: 0x4a1216, trim: C.brass, strap: 0x6b4426, skull: 1 };
+const NAVY = { coat: 0xbcbab8, mane: 0x1a2444, hoof: 0x23201f, ear: 0xb98a80, cloak: 0xb5121f, trim: C.gold, strap: 0xb5121f }, PIRATE = { coat: 0x35303a, mane: HAT.n, hoof: 0x0d0c0c, ear: 0x5a2a20, cloak: 0x4a1216, trim: C.brass, strap: 0x6b4426, skull: 1 };
 const T = {};
 /** color 'w' pirates, 'b' Navy. Faces +z; the saddle is at SADDLE. */
 export const SADDLE = [1.4, -.3];

@@ -1,10 +1,10 @@
 // Twelve characters on a segmented dismemberment rig, plus the rigid-body world their pieces fall into.
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, onBoard, sqToPos, canvas, canvasTex, GRAV, WATER_Y } from './util.js';
-import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js?v=3';
+import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js?v=4';
 import { addMouth } from './lips.js?v=1';
-import { crewHead } from './crew.js?v=2';
-import { steed, SADDLE, Mount } from './steeds.js?v=4';
+import { crewHead } from './crew.js?v=3';
+import { steed, SADDLE, Mount } from './steeds.js?v=5';
 const PI = Math.PI, RIDE = { horse: .88, man: .77, film: { horse: 1.22, man: 1 }, thR: [-1.0, .1, -.62], thL: [-1.0, -.1, .62], shR: [1.25, 0, .3], shL: [1.25, 0, -.3], armR: [-.55, .12, -.14], armL: [-.55, -.12, .14], foreR: [-.95, .3, 0], foreL: [-.95, -.3, 0] }; // knights ride on the board and fight on foot in the kill-cams
 export { materials };
 // ---------- poses. Joint eulers (YXZ); wR/wL are weapon directions in body space.
@@ -43,7 +43,7 @@ const BAST = {};
 
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }; const glyphTex = {};
 function glyphSprite(color, type) {
-  const k = color + type; if (!glyphTex[k]) { const [c, g] = canvas(192), royal = type === 'k' || type === 'q'; g.scale(2, 2); g.beginPath(); g.arc(48, 48, 43, 0, 7); g.fillStyle = royal ? '#e8b23e' : color === 'w' ? 'rgba(58,30,14,.95)' : 'rgba(240,238,230,.96)'; g.fill(); g.lineWidth = royal ? 7 : 5; g.strokeStyle = royal ? (color === 'w' ? '#121115' : '#b5121f') : color === 'w' ? '#e0a83a' : '#1b2f62'; g.stroke(); g.fillStyle = royal ? (color === 'w' ? '#121115' : '#8e0f18') : color === 'w' ? '#ffe2a0' : '#1b2f62'; g.font = '62px "Segoe UI Symbol","DejaVu Sans",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(GLYPH[type] + '\uFE0E', 48, 51); glyphTex[k] = canvasTex(c); }
+  const k = color + type; if (!glyphTex[k]) { const [c, g] = canvas(192), royal = type === 'k' || type === 'q'; g.scale(2, 2); g.beginPath(); g.arc(48, 48, 43, 0, 7); g.fillStyle = royal ? '#e8b23e' : color === 'w' ? 'rgba(58,30,14,.95)' : 'rgba(206,201,186,.97)'; g.fill(); g.lineWidth = royal ? 7 : 5; g.strokeStyle = royal ? (color === 'w' ? '#121115' : '#b5121f') : color === 'w' ? '#e0a83a' : '#1b2f62'; g.stroke(); g.fillStyle = royal ? (color === 'w' ? '#121115' : '#8e0f18') : color === 'w' ? '#ffe2a0' : '#1b2f62'; g.font = '62px "Segoe UI Symbol","DejaVu Sans",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(GLYPH[type] + '\uFE0E', 48, 51); glyphTex[k] = canvasTex(c); }
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyphTex[k], depthWrite: false, transparent: true, toneMapped: false, fog: false, color: 0xbfbfbf })); s.scale.setScalar(type === 'k' || type === 'q' ? .62 : .5); s.renderOrder = 7; return s;
 }
 /** The whole stand as the symbol: a disc-filling chess glyph, or a big round shield on the near wall of a gun tower. */
@@ -88,7 +88,7 @@ let shadeG, shadeM; const footShade = type => {
 };
 const discG = {};
 function disc(color) {
-  if (!discG[color]) { const q = new Part(); q.add(cyl(.74, .8, .07, 32), color === 'w' ? 0xc9a673 : 0x8a5a2e, 'm', [0, .035, 0]).add(tor(.755, .026, PI * 2, 40), color === 'w' ? C.brass : 0xe8e2d0, 's', [0, .07, 0], [PI / 2, 0, 0]); q.add(tor(.68, .011, PI * 2, 40), color === 'w' ? 0xff4a20 : 0x2a78e8, 'g', [0, .075, 0], [PI / 2, 0, 0]); discG[color] = q.tpl(); } return inst(discG[color]);
+  if (!discG[color]) { const q = new Part(); q.add(cyl(.74, .8, .07, 32), color === 'w' ? 0xc9a673 : 0x8a5a2e, 'm', [0, .035, 0]).add(tor(.755, .026, PI * 2, 40), color === 'w' ? C.brass : 0x7d8796, 's', [0, .07, 0], [PI / 2, 0, 0]); q.add(tor(.68, .011, PI * 2, 40), color === 'w' ? 0xff4a20 : 0x2a78e8, 'g', [0, .075, 0], [PI / 2, 0, 0]); discG[color] = q.tpl(); } return inst(discG[color]);
 }
 
 export class Piece {

@@ -1,8 +1,8 @@
 // What the pawns get up to while nobody is looking: the deckhands slack off, the marines keep up appearances. One of each crew at a time.
 import * as THREE from 'three';
 import { V3, rand, clamp } from './util.js';
-import { GAIT, blendGait } from './steeds.js?v=4';
-import { Part, inst, C, cyl, sph, tor } from './models.js?v=3';
+import { GAIT, blendGait } from './steeds.js?v=5';
+import { Part, inst, C, cyl, sph, tor } from './models.js?v=4';
 const PI = Math.PI, st = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, hold = (a, b, c, d, x) => st(a, b, x) * (1 - st(c, d, x)), DOWN = V3(0, -1, 0), UP = V3(0, 1, 0), lathe = (p, n = 18) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), n);
 const MAKE = {
   rum: () => new Part().add(lathe([[0, -.13], [.07, -.13], [.078, -.1], [.078, .05], [.05, .1], [.026, .13], [.024, .22], [.034, .225], [.034, .25], [0, .25]]), 0x2f6b2a, 's').add(new THREE.CylinderGeometry(.08, .08, .09, 18, 1, true), 0xe8d6a8, 'm', [0, -.03, 0]),
@@ -99,8 +99,10 @@ class Act {
   draw(t) {
     const P = this.P, J = this.J, k = (t - this.t0) / this.def.s; if (k >= 1 || k < 0) return false; P.apply(); J.head.rotation.x = J.head.rotation.y = 0;
     let d = this.yaw - P.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); const face = Math.sign(d) * Math.max(0, Math.abs(d) - .3) * this.def.turn, g = hold(0, .1, .9, 1, k), step = Math.sin(g * PI) * clamp(Math.abs(face)); J.body.rotation.y = face * g; J.body.position.y += Math.abs(Math.sin(g * PI * 2)) * .03 * step; J.thR.rotation.x += .3 * Math.sin(g * PI * 2) * step; J.thL.rotation.x -= .3 * Math.sin(g * PI * 2) * step;
-    this.def.f(k, this); return true;
+    this.centre(g * Math.min(1, .45 + Math.abs(face))); this.def.f(k, this); return true;
   }
+  /** On a symbol stand the figure waits at the far edge: step w of the way to the middle, so coat tails stay inside the square. */
+  centre(w) { const r = this.P.rig.position, h = this.P.home; if (this.P.bast) return; if (!this.put || r.distanceToSquared(this.put) > 1e-8) this.rest = r.clone(); r.set(this.rest.x + (h.x - this.rest.x) * w, this.rest.y, this.rest.z + (h.z - this.rest.z) * w); this.put = r.clone(); }
   head(nod, turn, tilt) { const r = this.J.head.rotation; r.x += nod; r.y += turn; r.z += tilt; }
   /** The prop in mid air, in the chest's space: w is its size, spin about the upright, tip over backwards. */
   float(x, y, z, w, spin = 0) { const p = this.prop; p.visible = w > .05; p.scale.setScalar(Math.max(.01, w)); p.position.set(x, y, z); p.rotation.set(0, spin, 0); }
@@ -123,7 +125,7 @@ class Act {
   }
   /** Keep the prop in a hand, its top pointing along dir. */
   hold(s, dir, w) { const A = this.J['arm' + s], F = this.J['fore' + s], p = this.prop; p.visible = w > .15; p.scale.setScalar(clamp(w * 1.6, .01, 1)); p.position.set(0, -.34, .02).applyQuaternion(F.quaternion).add(V3(0, -.3, 0)).applyQuaternion(A.quaternion).add(A.position); p.quaternion.setFromUnitVectors(UP, dir.clone().normalize()); }
-  end() { if (this.prop) this.prop.removeFromParent(); this.J.lower.position.x = 0; this.J.hat.rotation.z = this.hat0; if (this.P.up === 'act') this.P.mount(true); this.P.apply(); }
+  end() { if (this.put && this.P.rig.position.distanceToSquared(this.put) < 1e-8) this.P.rig.position.copy(this.rest); if (this.prop) this.prop.removeFromParent(); this.J.lower.position.x = 0; this.J.hat.rotation.z = this.hat0; if (this.P.up === 'act') this.P.mount(true); this.P.apply(); }
 }
 export class Antics {
   constructor() { this.on = { w: null, b: null, r: null, m: null, k: null }; this.next = { w: 2, b: 4, r: 6, m: 3, k: 0 }; this.bag = { w: [], b: [], wq: [], bq: [], wk: [], bk: [], wb: [], bb: [], wn: [], bn: [] }; this.last = {}; this.vfx = null; }

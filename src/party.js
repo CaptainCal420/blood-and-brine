@@ -1,7 +1,7 @@
 // The party after a win. Only figures still alive at the end of the game are here: the winners dance round whoever they captured, and take turns tormenting them.
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, ease } from './util.js';
-import { Piece } from './pieces.js?v=12';
+import { Piece } from './pieces.js?v=13';
 const PI = Math.PI, BPS = 132 / 60, step = (x, a, b) => ease.io(clamp((x - a) / (b - a)));
 /** b: beats. f: which way round this one starts. Each fills in the pose and returns how high, and how far turned, the dancer is. */
 export const DANCES = {
