@@ -1,0 +1,121 @@
+// The treasure chest, laid out like an armoury: pictures of the real thing on cards, and the one you point at turning on a stand beside them.
+import * as THREE from 'three';
+import { V3, lerp } from './util.js';
+import { CREW, COURT } from './cast.js?v=3';
+import { RIVALS } from './rivals.js?v=1';
+import { feats, TESTING } from './feats.js?v=1';
+
+const PI = Math.PI;
+const TABS = { crew: 'Crew', hat: 'Hats', steel: 'Steel', flag: 'Flags', dance: 'Dances', trim: 'Board', deeds: 'Achievements' };
+const PLAIN = { hat: ['Crew Bandana', 'Smells of them. They like it that way.'], steel: ['Ship\'s Steel', 'Honest steel. It has never lied to anyone it met.'], flag: ['Company Colours', 'The flag you sailed in under.'], dance: ['The Usual Jig', 'Two left feet and a great deal of rum.'], trim: ['Bare Timber', 'Oak, tar, and somebody\'s initials.'] };
+const TALE = {
+  pot: 'Cook wants it back. Cook can whistle.', widow: 'She wore it to all five funerals.', bite: 'The hat bites. So does the man in it.', tower: 'Low doorways are for other people.',
+  oath: 'Swear on it once and there is no taking it back.', gold: 'It is not gold. Say nothing.', blood: 'Paid in full, ten times over.', glass: 'Made from a bottle and a grudge.',
+  mutiny: 'The smallest man aboard gave the last order.', star: 'Points home. Nobody has checked which home.', anchor: 'Very heavy. Very proud.', moon: 'You know exactly what it means. So will he.',
+  streak: 'Best danced while somebody holds the mast.', pony: 'Half horse, half fish, no shame.', row: 'You are getting nowhere, beautifully.', crab: 'Sideways is a direction.',
+  brass: 'Cold enough to make them sing.', jade: 'Found in a jar. Do not ask what else was.', pearl: 'The clam put up a fight.', tar: 'Smells like consequences.'
+};
+const FILES = 'abcdefgh', RANKS = ['k', 'q', 'p', 'n', 'b', 'r'], PRICE = { k: 10000, q: 8000, r: 1500, b: 1200, n: 1200, p: 100 }, HOME = { k: 'e', q: 'd', r: 'ah', b: 'cf', n: 'bg' };
+const plain = n => n.replace(/^"(.*)"/, '$1'), many = (n, w) => `${n.toLocaleString('en')} ${w}${n === 1 ? '' : 's'}`;
+/** The men of colour c as posters, deadliest pawns first. bonds: who likes whom. names: what the officers are called. */
+export function gallery(c, bonds, names = {}) {
+  const S = bonds.career ? bonds.career.sum(c) : {}, R = bonds.ring(c), back = c === 'w' ? '1' : '8', o = c === 'w' ? 'b' : 'w', name = (k, f) => f !== undefined ? plain(CREW[k][FILES.indexOf(f)].name) : names[k] || k;
+  return RANKS.flatMap(t => t === 'p' ? R.rank.map(f => ['p', FILES.indexOf(f)]) : [[t]]).map(([t, who]) => {
+    const f = who === undefined ? null : FILES[who], A = f ? [f + (c === 'w' ? '2' : '7')] : [...HOME[t]].map(x => x + back), n = A.reduce((n, s) => n + (S[s]?.[0] || 0), 0), worth = A.reduce((n, s) => n + (S[s]?.[1] || 0), 0), dead = A.reduce((n, s) => n + (S[s]?.[2] || 0), 0), rv = RIVALS.find(r => r[c] === (f || (t === 'b' ? 'b!' : t))), ri = rv && rv[o];
+    return { id: `${c}:${t}${who ?? ''}`, category: 'crew', c, type: t, who, name: f ? name(c, f) : name(c + t), kills: n, deaths: dead, bounty: PRICE[t] + worth * 50 + n * 25, friend: f && R.friends[f][0] ? name(c, R.friends[f][0]) : f ? 'Nobody yet' : null, fav: f && R.known ? R.pet.k === f ? 'k' : R.pet.q === f ? 'q' : null : null, rival: ri ? ri.length === 1 && f ? name(o, ri) : name(o + ri[0]) : null, lines: f ? CREW[c][who].say.map((x, i) => [`${c}p${f}${i + 1}`, x]) : COURT[c + t].map((x, i) => [`${c + t}_say${i + 1}`, x]).filter(x => x[1]) };
+  });
+}
+/** A gold coin with a skull on it, for the deeds that earn no kill. */
+function coin(cv, f, done) {
+  const g = cv.getContext('2d'), w = cv.width, h = cv.height, r = Math.min(w, h) * .36, big = f.at[1] > 1 ? f.at[1].toLocaleString('en') : ''; g.clearRect(0, 0, w, h); const bg = g.createRadialGradient(w / 2, h * .42, 0, w / 2, h / 2, w * .7); bg.addColorStop(0, done ? '#5b3a1c' : '#2b2523'); bg.addColorStop(1, '#120d0b'); g.fillStyle = bg; g.fillRect(0, 0, w, h); g.save(); g.translate(w / 2, h / 2);
+  const a = done ? ['#fff0b8', '#e0a83a', '#7d5014'] : ['#a39a90', '#6a625b', '#35302d']; for (let i = 0; i < 48; i++) { g.save(); g.rotate(i * PI / 24); g.fillStyle = i % 2 ? a[2] : a[1]; g.fillRect(-r * .065, -r * 1.05, r * .13, r * .2); g.restore(); } const q = g.createRadialGradient(-r * .35, -r * .45, r * .1, 0, 0, r); q.addColorStop(0, a[0]); q.addColorStop(.5, a[1]); q.addColorStop(1, a[2]); g.fillStyle = q; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); g.strokeStyle = a[2]; g.lineWidth = r * .04; g.beginPath(); g.arc(0, 0, r * .84, 0, 7); g.stroke();
+  g.translate(0, big ? -r * .2 : 0); const k = r * (big ? .0135 : .0185); g.scale(k, k); g.fillStyle = g.strokeStyle = a[2]; g.lineCap = 'round'; g.lineWidth = 8; for (const s of [1, -1]) { g.beginPath(); g.moveTo(-32 * s, 12); g.lineTo(32 * s, 34); g.stroke(); } g.beginPath(); g.arc(0, -8, 22, 0, 7); g.fill(); g.beginPath(); g.roundRect(-13, 6, 26, 18, 6); g.fill(); g.fillStyle = a[0]; for (const s of [1, -1]) { g.beginPath(); g.ellipse(9 * s, -5, 6, 7, .2 * s, 0, 7); g.fill(); } g.beginPath(); g.moveTo(0, 2); g.lineTo(4, 9); g.lineTo(-4, 9); g.fill(); for (const x of [-6, 0, 6]) g.fillRect(x - .8, 15, 1.6, 9); g.setTransform(1, 0, 0, 1, 0, 0); if (big) { g.fillStyle = a[2]; g.textAlign = 'center'; g.font = `400 ${r * .44}px "Pirata One",serif`; g.fillText(big, w / 2, h / 2 + r * .62); } g.restore();
+}
+const shots = new Map(), shotOf = id => { if (!shots.has(id)) { const i = new Image(); i.src = `assets/menu/k_${id}.jpg`; shots.set(id, i.decode().then(() => i, () => null)); } return shots.get(id); };
+/** The picture on an achievement: the kill it earns, or a coin. */
+async function paint(cv, f, done) { const i = f.gives && await shotOf(f.gives), g = cv.getContext('2d'); if (!i) return coin(cv, f, done); const k = Math.max(cv.width / i.width, cv.height / i.height), w = i.width * k, h = i.height * k; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(i, (cv.width - w) / 2, (cv.height - h) / 2, w, h); }
+/** How far along you are, for the prizes that count something: [so far, needed]. */
+export const progress = (i, d) => { const m = /^Win (\d+) games$/.exec(i.condition); return m ? [Math.min(d.wins, +m[1]), +m[1]] : i.id === 'pot' ? [Math.min(d.wins, 1), 1] : i.id === 'streak' ? [Math.min(d.streak, 3), 3] : null; };
+
+/** A stand with its own lights and its own small canvas. One is made, once, and it only draws while the chest is open. */
+class Stand {
+  constructor(chest, kit) {
+    this.chest = chest; this.kit = kit; const R = this.R = new THREE.WebGLRenderer({ alpha: true, antialias: true }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.15; R.shadowMap.enabled = true;
+    const S = this.S = new THREE.Scene(); { const r = new THREE.Scene(), put = (c, k, p, s) => { const o = new THREE.Mesh(new THREE.BoxGeometry(...s), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) })); o.position.set(...p); r.add(o); }; r.background = new THREE.Color(0x1b1613); put(0xffd9a0, 9, [-4, 4, 3], [2.4, 3, .2]); put(0x9cc4ff, 5, [5, 2, -2], [.2, 4, 3]); put(0xffb060, 3, [0, -1, 6], [6, .6, .2]); put(0xffffff, 6, [0, 6, 0], [4, .2, 4]); const g = new THREE.PMREMGenerator(R); S.environment = g.fromScene(r, .03).texture; g.dispose(); r.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } }); }
+    const lamp = (c, k, x, y, z) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); S.add(l); return l; }; const key = lamp(0xffdcae, 3.1, -2.4, 3.4, 3.2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2.6, bottom: -1, far: 12 }); key.shadow.bias = -.0006; lamp(0x86b4ff, 2.4, 3, 2, -3); lamp(0xff9040, .8, 2.5, .2, 2.5);
+    this.cam = new THREE.PerspectiveCamera(28, 1, .05, 40); this.turn = new THREE.Group(); S.add(this.turn); this.made = new Map(); this.pair = [0, 0];
+    const base = this.base = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x3a2415, roughness: .6 }), gold = new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: .95, roughness: .3 }); const drum = new THREE.Mesh(new THREE.CylinderGeometry(.62, .7, .12, 56), wood), ring = new THREE.Mesh(new THREE.TorusGeometry(.64, .022, 12, 72), gold); drum.position.y = -.06; drum.receiveShadow = true; ring.rotation.x = PI / 2; ring.position.y = -.005; base.add(drum, ring); this.turn.add(base);
+  }
+  /** One of your own, borrowed for the picture. */
+  man(type, who, side = this.side) { const Piece = this.chest.g.pieces[0].constructor, P = new Piece(this.S, side, type, who); Piece.all.delete(P); P.busy = true; for (const k of ['base', 'shade', 'mark', 'plate', 'classicTile', 'hit']) if (P[k]) P[k].visible = false; if (P.sign) P.sign.visible = false; P.stow(true); P.resetPose(); this.turn.add(P.root); P.root.position.set(0, 0, 0); P.root.rotation.set(0, 0, 0); return P; }
+  make(cat, id) {
+    const key = cat + ':' + (id || ''); if (this.made.has(key)) return this.made.get(key); const o = { cat, id, g: new THREE.Group() }, C = this.chest, K = this.kit, add = (q, m) => { const x = new THREE.Mesh(q, m); x.castShadow = x.receiveShadow = true; o.g.add(x); return x; }; this.turn.add(o.g);
+    if (cat === 'hat' || cat === 'dance') { const P = o.P = this.man('p', cat === 'hat' ? 0 : 1); C.dress(P, true, { hat: cat === 'hat' ? id : null }); o.g.add(P.root); if (cat === 'hat') { o.view = [1.62, 2.05, .2]; o.floor = true; } else { o.view = [.98, 4.5, .1]; o.floor = true; } }
+    else if (cat === 'crew') { const [c, k] = id.split(':'), t = k[0], P = o.P = this.man(t, t === 'p' ? +k[1] : undefined, c); C.dress(P, c === this.side); o.g.add(P.root); o.floor = true; [o.view, o.card] = { n: [[1.15, 6.6, .25], [1.75, 3.9, .1]], r: [[1.2, 6.2, .3], [1.75, 3.4, .1]], p: [[.98, 4.5, .1], [1.52, 2.1, .06]] }[t] || [[1.08, 4.9, .1], [1.62, 2.4, .06]]; }
+    else if (cat === 'steel') { const P = this.man('k'); C.dress(P, true, { steel: id }); const w = P.j.wR; P.stow(false); w.updateWorldMatrix(true, true); const s = w.getWorldScale(V3()); o.g.add(w); w.visible = true; w.position.set(0, -.52, 0); w.rotation.set(-PI / 2, 0, 0); w.scale.copy(s); P.root.removeFromParent(); o.g.rotation.z = -.5; const wrap = new THREE.Group(); this.turn.add(wrap); wrap.add(o.g); o.g = wrap; o.view = [0, 3.3, .04]; }
+    else if (cat === 'flag') { const q = new THREE.PlaneGeometry(1.5, .94, 40, 16); o.rest = q.attributes.position.array.slice(); const map = id ? K.pennant(id) : C.g.world.jack[this.side === 'b' ? 'ens' : 'jolly']; o.flag = add(q, new THREE.MeshStandardMaterial({ map, roughness: .85, side: THREE.DoubleSide })); const pole = add(new THREE.CylinderGeometry(.022, .026, 1.75, 14), new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: .6 })); pole.position.set(-.78, -.16, 0); const knob = add(new THREE.SphereGeometry(.05, 20, 14), new THREE.MeshStandardMaterial({ color: 0xe0a83a, metalness: .95, roughness: .25 })); knob.position.set(-.78, .74, 0); o.view = [-.06, 3.5, .05]; o.sway = true; }
+    else { const W = C.g.world, [b] = (W.rimMats || [])[0] || [], rim = b ? b.clone() : new THREE.MeshStandardMaterial({ color: 0x5a3a20 }); if (id) { rim.map = null; K.finish(rim, id); } for (let i = 0; i < 9; i++) { const t = add(new THREE.BoxGeometry(.4, .07, .4), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xc79a62 : 0x4a2415, roughness: .5 })); t.position.set((i % 3 - 1) * .4, 0, (Math.floor(i / 3) - 1) * .4); } for (let i = 0; i < 4; i++) { const a = i * PI / 2, r = add(new THREE.BoxGeometry(1.52, .15, .16, 1, 1, 1), rim), k = add(new THREE.SphereGeometry(.11, 24, 18), rim); r.position.set(Math.sin(a) * .68, .02, Math.cos(a) * .68); r.rotation.y = a; k.position.set(Math.sin(a + PI / 4) * .96, .1, Math.cos(a + PI / 4) * .96); } o.view = [0, 4.1, 1.9]; }
+    o.g.visible = false; this.made.set(key, o); return o;
+  }
+  pose(o, t, yaw, card) {
+    if (this.on && this.on !== o) this.on.g.visible = false; this.on = o; o.g.visible = true; this.base.visible = !!o.floor; this.turn.rotation.y = o.sway ? Math.sin(yaw) * .35 : yaw; const [y, d, up] = card && o.card || o.view; this.cam.position.set(0, y + up, d); this.cam.lookAt(0, y - (o.cat === 'trim' ? .1 : 0), 0);
+    if (o.flag) { const p = o.flag.geometry.attributes.position, r = o.rest; for (let i = 0; i < p.count; i++) { const k = r[i * 3] / 1.5 + .5; p.setZ(i, k * .13 * Math.sin(k * 7 - t * 4.2 + r[i * 3 + 1])); } p.needsUpdate = true; o.flag.geometry.computeVertexNormals(); }
+    if (o.cat === 'hat' || o.cat === 'crew') { o.P.busy = false; o.P.idle(t); o.P.busy = true; }
+    if (o.cat === 'dance') { const P = o.P, q = P.pose = structuredClone(P.rest), b = t * 1.9; q.ik = 0; let k = [0, 0]; if (o.id) k = this.kit.step(o.id, q, b, 0, this.pair); else { const s = Math.sin(b * PI); q.armR = [-1.5 - .5 * s, 0, -.5]; q.armL = [-1.5 + .5 * s, 0, .5]; q.thR = [-.35 * Math.max(0, s), 0, -.05]; q.thL = [-.35 * Math.max(0, -s), 0, .05]; q.shR = [.6 * Math.max(0, s), 0, 0]; q.shL = [.6 * Math.max(0, -s), 0, 0]; q.upper = [.05, .12 * s, .08 * s]; k = [.03 * s * s, 0]; } P.root.position.y = k[0]; P.root.rotation.y = k[1]; P.apply(); }
+  }
+  /** Draw it, into the canvas given, at that canvas's own size. */
+  shoot(o, cv, t, yaw, card) { const w = cv.width, h = cv.height; if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.R.setPixelRatio(1); this.R.setSize(w, h, false); } this.cam.aspect = w / h; this.cam.fov = w / h < 1 ? 36 : 28; this.cam.updateProjectionMatrix(); this.pose(o, t, yaw, card); this.R.render(this.S, this.cam); const c = cv.getContext('2d'); c.clearRect(0, 0, w, h); c.drawImage(this.R.domElement, 0, 0); }
+  /** Another captain's crew next time: start the pictures again. */
+  clear() { for (const o of this.made.values()) o.g.removeFromParent(); this.made.clear(); this.on = null; }
+}
+
+const LOCK = '<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="6" d="M19 30v-9a13 13 0 0 1 26 0v9"/><path fill="currentColor" fill-rule="evenodd" d="M12 28h40a4 4 0 0 1 4 4v22a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5V32a4 4 0 0 1 4-4Zm20 9a5 5 0 0 0-2.500 9.300V53h5v-6.700A5 5 0 0 0 32 37Z"/></svg>';
+export class Armoury {
+  /** kit: what the chest knows about its treasures, { items, categories, pennant, finish, step }. */
+  constructor(chest, kit) { this.chest = chest; this.kit = kit; this.cat = 'crew'; }
+  sfx(n, v = .5) { const a = this.chest.g.audio; if (a?.ctx) a.sfx(n, { v }); }
+  get feats() { return this.chest.g.feats; }
+  list(cat) { const g = this.chest.g; if (cat === 'crew') return gallery(this.c, g.bonds, g.quips.names); if (cat === 'deeds') return feats.map(f => ({ ...f, category: 'deeds' })); return [{ id: null, category: cat, name: PLAIN[cat][0], condition: '' }, ...this.kit.items.filter(i => i.category === cat)]; }
+  build() {
+    const el = this.el = document.createElement('dialog'); el.id = 'chest'; el.setAttribute('aria-labelledby', 'chest-title');
+    el.innerHTML = `<header><svg aria-hidden="true"><use href="#i-skull"/></svg><h2 id="chest-title">Captain's Quarters</h2><p id="chest-count"></p><button type="button" class="swap"></button><button type="button" class="back">Back <kbd>Esc</kbd></button></header><nav role="tablist" aria-label="Captain's quarters">${Object.entries(TABS).map(([k, n]) => `<button type="button" role="tab" data-tab="${k}">${n}<i></i></button>`).join('')}</nav><div class="hold"><section class="show" aria-live="polite"><canvas width="720" height="720"></canvas><div class="plate"><h3></h3><p class="tale"></p><p class="how"></p><div class="bar" hidden><u></u><span></span></div><button type="button" class="wear"></button></div></section><div class="cards" role="tabpanel"></div></div>`;
+    document.body.append(el); el.querySelector('.back').onclick = () => el.close(); el.querySelector('.swap').onclick = () => { this.c = this.c === 'w' ? 'b' : 'w'; this.sfx('whoosh', .35); this.item = null; this.tab('crew'); }; el.onclose = () => { this.chest.g.audio.quip?.(null); cancelAnimationFrame(this.raf); this.raf = 0; }; el.onclick = e => { if (e.target === el) el.close(); };
+    el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { this.sfx('whoosh', .35); this.tab(b.dataset.tab); }); el.querySelector('.wear').onclick = () => this.wear(this.item);
+    const big = this.big = el.querySelector('.show canvas'); let from = null; big.onpointerdown = e => { from = [e.clientX, this.yaw]; big.setPointerCapture(e.pointerId); }; big.onpointermove = e => { if (from) this.yaw = from[1] + (e.clientX - from[0]) * .012; }; big.onpointerup = big.onpointercancel = () => { from = null; }; this.held = () => !!from;
+    el.onkeydown = e => { e.stopPropagation(); const T = Object.keys(TABS), c = [...el.querySelectorAll('.cards button')], i = c.indexOf(document.activeElement); if (e.key === 'q' || e.key === 'e') { this.sfx('whoosh', .35); this.tab(T[(T.indexOf(this.cat) + (e.key === 'e' ? 1 : T.length - 1)) % T.length]); } else if (/^Arrow/.test(e.key)) { const cols = getComputedStyle(el.querySelector('.cards')).gridTemplateColumns.split(' ').length, n = i < 0 ? 0 : i + { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols }[e.key]; if (c[n]) { e.preventDefault(); c[n].focus(); } } };
+  }
+  /** What the little number on a tab says. */
+  tally(k) { const d = this.chest.data; if (k === 'crew') return ''; if (k === 'deeds') return this.feats.got.length + '/' + feats.length; const L = this.kit.items.filter(i => i.category === k); return L.filter(i => d.earned.includes(i.id)).length + '/' + L.length; }
+  got(i) { return i.category === 'deeds' ? this.feats.got.includes(i.id) : i.category === 'crew' || !i.id || this.chest.data.earned.includes(i.id); }
+  tab(cat) {
+    this.cat = cat; const box = this.el.querySelector('.cards'), T = this.todo = []; this.el.dataset.page = cat; this.el.querySelectorAll('[data-tab]').forEach(b => { const on = b.dataset.tab === cat; b.setAttribute('aria-selected', on); b.querySelector('i').textContent = this.tally(b.dataset.tab); if (on) b.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+    const sw = this.el.querySelector('.swap'); sw.hidden = cat !== 'crew'; sw.textContent = this.c === 'w' ? 'See the Navy' : 'See the pirates'; box.textContent = ''; box.scrollTop = 0; this.all = this.list(cat);
+    this.all.forEach((i, n) => {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.category = cat; b.value = i.id || ''; b.style.setProperty('--n', n % 7); if (cat === 'crew') { b.className = 'poster ' + i.c; b.innerHTML = `<strong>Wanted</strong><small>${i.c === 'w' ? 'Dead or alive' : 'By pirates. Dead.'}</small><canvas width="300" height="290" aria-hidden="true"></canvas><b></b><span class="price"></span>`; b.querySelector('.price').textContent = many(i.bounty, i.c === 'w' ? 'guinea' : 'doubloon'); }
+      else b.innerHTML = `<canvas width="360" height="${cat === 'deeds' ? 200 : 270}" aria-hidden="true"></canvas><em class="lock">${LOCK}</em><em class="stamp"></em><span><b></b><small></small></span>`;
+      b.querySelector('b').textContent = i.name; b.onpointerenter = b.onfocus = () => this.pick(i); b.onclick = () => this.wear(i); box.append(b); if (cat === 'deeds') paint(b.querySelector('canvas'), i, this.got(i)); else T.push([i, b.querySelector('canvas')]);
+    });
+    this.fill(); this.pick(this.all.find(i => i.id === this.chest.data.worn[cat]) || this.all[0], true);
+  }
+  fill() {
+    const d = this.chest.data, F = this.feats; for (const b of this.el.querySelectorAll('.cards button')) { const i = this.all.find(x => (x.id || '') === b.value), got = this.got(i); if (i.category === 'crew') continue; const deed = i.category === 'deeds', on = !deed && d.worn[this.cat] === i.id, p = deed ? [F.has(i), i.at[1]] : i.id && progress(i, d); b.classList.toggle('locked', !got); if (!deed) b.setAttribute('aria-pressed', on); b.querySelector('.stamp').textContent = on ? 'Equipped' : deed && got ? 'Done' : ''; b.querySelector('small').textContent = deed ? i.how + (got || p[1] < 2 ? '' : ` · ${p[0]} of ${p[1]}`) : got ? i.id ? 'Yours' : 'Standard issue' : p ? `${i.condition} · ${p[0]} of ${p[1]}` : i.condition; }
+    const n = d.earned.length, k = this.all.reduce((n, i) => n + (i.kills || 0), 0); this.el.querySelector('#chest-count').textContent = this.cat === 'crew' ? `${many(k, 'kill')} between them` : this.cat === 'deeds' ? `${F.got.length} of ${feats.length} done` : `${n} of ${this.kit.items.length} treasures · ${many(d.wins, 'win')}`;
+  }
+  /** Put one on the stand. */
+  pick(i, quiet) {
+    if (this.item && this.item.id === i.id && this.item.category === i.category) return; if (!quiet) { this.sfx('tick', .5); this.pop = 1; } this.item = i; const d = this.chest.data, got = this.got(i), q = s => this.el.querySelector(s), w = q('.wear'), bar = p => { q('.bar').hidden = !p; if (p) { q('.bar u').style.width = p[0] / p[1] * 100 + '%'; q('.bar span').textContent = `${p[0].toLocaleString('en')} of ${p[1].toLocaleString('en')}`; } }; q('.show h3').textContent = i.name; w.hidden = false; w.disabled = false;
+    if (i.category === 'crew') { const boss = i.fav && { wk: 'Calico’s favorite', wq: 'Anne’s favorite', bk: 'The Admiral’s favorite', bq: 'The Queen’s favorite' }[i.c + i.fav]; this.line = 0; q('.tale').textContent = '“' + i.lines[0][1] + '”'; q('.how').textContent = [many(i.kills, 'kill') + (i.type === 'k' ? '' : `, died ${many(i.deaths, 'time')}`), boss, i.friend && 'Best friend: ' + i.friend, i.rival && 'Rival: ' + i.rival].filter(Boolean).join('  ·  '); bar(null); w.textContent = 'Poke'; }
+    else if (i.category === 'deeds') { q('.tale').textContent = i.how + '.'; q('.how').textContent = i.gives ? got ? 'This kill is yours.' : TESTING ? 'Earns this kill. Every kill is open for now.' : 'Earns this kill.' : ''; bar([this.feats.has(i), i.at[1]]); w.hidden = true; paint(this.big, i, got); }
+    else { const on = d.worn[i.category] === i.id; q('.tale').textContent = i.id ? TALE[i.id] : PLAIN[i.category][1]; q('.how').textContent = got ? '' : 'To win it: ' + i.condition[0].toLowerCase() + i.condition.slice(1) + '.'; bar(!got && progress(i, d)); w.disabled = !got || on; w.textContent = on ? 'Equipped' : got ? 'Equip' : 'Locked'; }
+    for (const b of this.el.querySelectorAll('.cards button')) b.classList.toggle('on', b.value === (i.id || ''));
+  }
+  wear(i) {
+    if (i.category === 'crew') { this.pick(i); const L = i.lines, [id, text] = L[this.line++ % L.length]; this.el.querySelector('.tale').textContent = '“' + text + '”'; this.pop = 1; const a = this.chest.g.audio, o = this.stand.made.get('crew:' + i.id); a.quip?.(id, o?.P || null); return; }
+    if (i.category === 'deeds') return this.pick(i); if (this.chest.wear(i.category, i.id)) { this.sfx('draw', .8); this.fill(); this.item = null; this.pick(i, true); this.pop = 1; } else { this.sfx('chain', .5); const b = [...this.el.querySelectorAll('.cards button')].find(b => b.value === (i.id || '')); b?.classList.remove('no'); void b?.offsetWidth; b?.classList.add('no'); }
+  }
+  /** page: which tab to open on. */
+  open(page) {
+    if (page) this.cat = page; if (!this.el) this.build(); const side = this.chest.g.mode === 'b' ? 'b' : 'w'; this.c = side; this.stand ||= new Stand(this.chest, this.kit); if (this.stand.side !== side) { this.stand.clear(); this.stand.side = side; } this.item = null; this.yaw = -.35; this.t ||= 0; this.pop = 0; if (!this.el.open) this.el.showModal(); this.tab(this.cat); const still = matchMedia('(prefers-reduced-motion: reduce)').matches; let last = performance.now();
+    cancelAnimationFrame(this.raf); const go = now => { this.raf = requestAnimationFrame(go); const dt = Math.min(.05, (now - last) / 1000); last = now; if (!still) this.t += dt; const S = this.stand; const next = this.todo.shift(); if (next) S.shoot(S.make(next[0].category, next[0].id), next[1], .6, next[0].category === 'trim' ? .6 : next[0].category === 'crew' ? -.3 : -.42, true); if (!this.held() && !still) this.yaw += dt * (.55 + 7 * (this.pop = lerp(this.pop, 0, Math.min(1, dt * 6)))); if (this.item.category !== 'deeds') S.shoot(S.make(this.item.category, this.item.id), this.big, this.t, this.yaw); }; this.raf = requestAnimationFrame(go);
+  }
+}

@@ -1,6 +1,6 @@
 // Who is close to whom, what they say to each other, and how they take it when somebody dies. Clips: quips/s_<id>.mp3
 import { ease, clamp } from './util.js'; import { circle } from './career.js?v=1';
-import { CALL, MOURN, PRAISE, THANKS, PAL, AYE, LONE, LOVE, LOSS, banterClips } from './banter.js?v=1';
+import { CALL, MOURN, PRAISE, THANKS, PAL, AYE, LONE, LOVE, LOSS, banterClips } from './banter.js?v=2';
 const F8 = 'abcdefgh';
 /** Best mates among the pawns, by starting file, both ways round. */
 const PAIRS = { w: ['ah', 'bf', 'cd', 'eg'], b: ['ah', 'bc', 'dg', 'ef'] };
@@ -9,14 +9,14 @@ export const MATES = { w: {}, b: {} }; for (const c of 'wb') for (const [x, y] o
 export const PET = { wk: 'f', wq: 'c', bk: 'e', bq: 'g' };
 /** mate: their best mate is dead. any: one of the other pawns is dead. cheer: another pawn made a kill. won: they made it themselves. */
 export const FEEL = {
-  wa: ['Pete! You still owed me a biscuit, you old fool.', 'Another young one gone. It should have been me. Again.', "That's how we did it in my day!", 'Still got it. Ow. Still got it.'],
-  wb: ['Mouse? Mouse? Tom not hungry any more.', "That was Tom's friend. Tom remember your face.", 'Hooray! Tom hug you later. Gently.', 'Tom sorry. Tom not very sorry.'],
-  wc: ["Grim! You promised you'd die last!", 'That was one of mine. Gerald, take a note.', "Ooh, messy! I'm so proud!", 'Gerald says thank you for having us.'],
-  wd: ['They took Meg. Now I have a reason.', 'One less at supper. I felt something. I did not enjoy it.', 'Good. I nearly smiled.', 'I told him this would happen. In the dream.'],
-  we: ['Rory! Who am I supposed to argue with now?', 'No! Not one of ours! Not before the party!', 'Beautiful! I taught them that.', "Sorry, love. Didn't even mess my hair."],
-  wf: ['Tom? Get up, Tom. Please get up.', 'That was nearly me. That was very nearly me!', 'We got one? We got one!', "I did it? I did it! I'm so sorry!"],
-  wg: ['Jack! Nobody kills Jack but me!', 'Right! Who did that? Who did that?', 'Yes! Hit him again!', "That's for looking at me!"],
-  wh: ['Bill? He always came back before.', 'Save me a seat down there, shipmate.', "That's my crew! Look at 'em go!", 'I bit him. Tasted of powder.'],
+  wa: ['Tom! You still owed me a biscuit, you old fool.', 'Another young one gone. It should have been me. Again.', "That's how we did it in my day!", 'Still got it. Ow. Still got it.'],
+  wb: ['Pip? Pip? Gibbens not hungry any more.', "That was Gibbens's friend. Gibbens remember your face.", 'Hooray! Gibbens hug you later. Gently.', 'Gibbens sorry. Gibbens not very sorry.'],
+  wc: ["Hands! You promised you'd die last!", 'That was one of mine. Gerald, take a note.', "Ooh, messy! I'm so proud!", 'Gerald says thank you for having us.'],
+  wd: ['They took Mary. Now I have a reason.', 'One less at supper. I felt something. I did not enjoy it.', 'Good. I nearly smiled.', 'I told him this would happen. In the dream.'],
+  we: ['Owen! Who am I supposed to argue with now?', 'No! Not one of ours! Not before the party!', 'Beautiful! I taught them that.', "Sorry, love. Didn't even mess my hair."],
+  wf: ['Gibbens? Get up, Gibbens. Please get up.', 'That was nearly me. That was very nearly me!', 'We got one? We got one!', "I did it? I did it! I'm so sorry!"],
+  wg: ['Fernon! Nobody kills Fernon but me!', 'Right! Who did that? Who did that?', 'Yes! Hit him again!', "That's for looking at me!"],
+  wh: ['Fenwick? He always came back before.', 'Save me a seat down there, shipmate.', "That's my crew! Look at 'em go!", 'I bit him. Tasted of powder.'],
   ba: ['Boston! He was awful. I shall miss him terribly.', 'One of our own! Somebody fetch a lawyer!', 'Jolly good! I helped, by watching.', 'Father will hear of this. Good news, for once.'],
   bb: ['Not young Ned. He had letters to send.', 'Another one gone. They keep getting younger.', 'Well struck! Who was that? Well struck anyway!', 'Slow and steady, you rascal.'],
   bc: ["Mr Wilkins? Who will tell me it's going to be fine?", 'Oh no. Oh no. We had breakfast together!', 'We got one! Can we go home now?', 'I had my eyes shut! Did I win?'],
@@ -28,24 +28,24 @@ export const FEEL = {
 };
 /** The high and mighty, on losing the one pawn they care about; and bishops and knights on losing their twin. */
 export const GRIEF = {
-  wk: ["Mouse! Not my little buddy! I'll drink this sea dry to find who did that!", 'He was scared every single day, and he came anyway. Bravest of the lot of ye.', "They got my little buddy. Burn their wigs. All of 'em."],
-  wq: ["Meg was mine. You'll wish she got to you first."], bk: ['Not Dudley! He had saved me a sandwich.'], bq: ['Private Bob was the finest lady in the fleet.'],
+  wk: ["Pip! Not my little buddy! I'll drink this sea dry to find who did that!", 'He was scared every single day, and he came anyway. Bravest of the lot of ye.', "They got my little buddy. Burn their wigs. All of 'em."],
+  wq: ["Mary was mine. You'll wish she got to you first."], bk: ['Not Dudley! He had saved me a sandwich.'], bq: ['Private Bob was the finest lady in the fleet.'],
   wb: ['Brother. I still hear his bones.'], wn: ['He still owes me a horse!'], bb: ['He had the other half of the map.'], bn: ['His poor horse. And him, I suppose.']
 };
 /** Little conversations: [who, line, who, line]. A line of '' is answered with a look. */
 export const TALK = [
-  ['wb', 'Mouse sit on shoulder of Tom. See better.', 'wf', "It's much less frightening up there."], ['wf', 'Tom? If they come, do I run?', 'wb', 'Mouse stand behind Tom. Everyone stand behind Tom.'],
-  ['wa', 'Remember the battle of Tortuga, Pete?', 'wh', 'Remember it? I lost these teeth in it!'], ['wh', 'How old are you, Bill?', 'wa', 'I was a cabin boy when the sea was a puddle.'],
-  ['wc', "Smile, Grim. It's a lovely day for it.", 'wd', 'This is my smile, Meg.'], ['wd', 'I made you a necklace. It is mostly teeth.', 'wc', 'Oh, Grim! You remembered my birthday!'],
-  ['we', "You've got something on your face, Rory. Oh. It's your face.", 'wg', 'Say that again, pretty boy!'], ['wg', "If you get killed, Jack, I'll kill you!", 'we', 'Aw. You do care.'],
-  ['wf', 'Captain? Am I doing all right?', 'wk', "You're doin' grand, Mouse. Stay close to me."], ['wk', "Where's my little buddy? Sound off, Mouse!", 'wf', 'Here, Captain! Still alive, Captain!'], ['wc', 'Anne! I saved you the big one!', 'wq', ''],
+  ['wb', 'Pip sit on shoulder of Gibbens. See better.', 'wf', "It's much less frightening up there."], ['wf', 'Gibbens? If they come, do I run?', 'wb', 'Pip stand behind Gibbens. Everyone stand behind Gibbens.'],
+  ['wa', 'Remember the battle of Tortuga, Tom?', 'wh', 'Remember it? I lost these teeth in it!'], ['wh', 'How old are you, Fenwick?', 'wa', 'I was a cabin boy when the sea was a puddle.'],
+  ['wc', "Smile, Hands. It's a lovely day for it.", 'wd', 'This is my smile, Mary.'], ['wd', 'I made you a necklace. It is mostly teeth.', 'wc', 'Oh, Hands! You remembered my birthday!'],
+  ['we', "You've got something on your face, Owen. Oh. It's your face.", 'wg', 'Say that again, pretty boy!'], ['wg', "If you get killed, Fernon, I'll kill you!", 'we', 'Aw. You do care.'],
+  ['wf', 'Captain? Am I doing all right?', 'wk', "You're doin' grand, Pip. Stay close to me."], ['wk', "Where's my little buddy? Sound off, Pip!", 'wf', 'Here, Captain! Still alive, Captain!'], ['wc', 'Anne! I saved you the big one!', 'wq', ''],
   ['bc', 'Mr Wilkins, does it hurt?', 'bb', 'Only when it rains, lad. Only when it rains.'], ['bb', "Chin up, Ned. I've been frightened for sixty years.", 'bc', 'That does help, sir. Thank you, sir.'],
   ['bd', 'Private Bob. Your moustache is upside down.', 'bg', 'It is the fashion, Sergeant.'], ['bg', "You won't tell anyone, will you, Sergeant?", 'bd', 'Tell them what, Private? I see a fine soldier.'],
   ['be', 'Write one about me, Hugh!', 'bf', 'There once was a Dudley. It needs work.'], ['bf', 'Dudley, what rhymes with doom?', 'be', 'Room! Broom! Mushroom!'],
   ['ba', 'Do they have butlers in Boston?', 'bh', 'We had one. He jumped in the harbor.'], ['bh', 'Hey, Percy, carry my bag?', 'ba', 'I have never carried anything in my life.'],
   ['be', "Admiral! Admiral! I'm holding the line, sir!", 'bk', ''], ['bg', 'Lovely crown, Your Majesty. From one chap to, never mind.', 'bq', '']
 ];
-/** 'wf' is Mouse, 'wk' the pirate king: files stop at h, so the letters never clash. */
+/** 'wf' is Pip, 'wk' the pirate king: files stop at h, so the letters never clash. */
 const key = id => 'kq'.includes(id[1]) ? [id[0], id[1]] : [id[0], 'p', 'abcdefgh'.indexOf(id[1])];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), KEEP = 20000;
 export const clipsOf = () => [...Object.keys(FEEL).flatMap(k => FEEL[k].map((t, i) => [`feel_${k}${i + 1}`, t])), ...Object.keys(GRIEF).flatMap(k => GRIEF[k].map((t, i) => [`grief_${k}${i + 1}`, t])), ...TALK.flatMap(([, a, , b], i) => [[`talk_${i + 1}a`, a], ...(b ? [[`talk_${i + 1}b`, b]] : [])]), ...banterClips(MATES).map(x => x.slice(0, 2))];
@@ -100,7 +100,7 @@ export class Bonds {
   }
   /** busy: somebody else has the floor. */
   tick(dt, busy) {
-    const now = performance.now(), q = this.q; while (this.queue.length && (now - this.queue[0].at > KEEP || this.queue[0].P.dead || !this.pieces.includes(this.queue[0].P) || q.talk === 'off')) this.queue.shift();
+    const now = performance.now(), q = this.q; while (this.queue.length && (now - this.queue[0].at > KEEP || this.queue[0].P.dead || this.queue[0].P.type !== 'bird' && !this.pieces.includes(this.queue[0].P) || q.talk === 'off')) this.queue.shift();
     if (!q.el.hidden) this.quiet = now; if (!busy && this.queue.length && q.el.hidden && now - (this.quiet || 0) > 250) { const l = this.queue.shift(); q.say(l.P, l); q.el.classList.add('chat'); if (this.queue[0]) this.queue[0].at = now; if (l.to) { const s = (q.until - now) / 1000 + 1; this.looks.set(l.P, { at: l.to, t: 0, secs: s }); this.looks.set(l.to, { at: l.P, t: 0, secs: s }); } }
     for (const [P, s] of this.looks) { s.t += dt; if (s.t > s.secs || P.dead || s.at.dead) { this.looks.delete(P); continue; } if (P.busy) continue; const w = ease.io(clamp(Math.min(s.t, s.secs - s.t) / .4)), a = clamp(wrap(Math.atan2(s.at.pos.x - P.pos.x, s.at.pos.z - P.pos.z) - P.root.rotation.y), -.95, .95); P.j.head.rotation.y += (a - P.j.head.rotation.y) * w; P.j.upper.rotation.y = P.pose.upper[1] + a * .3 * w; }
     for (const [P, s] of this.feels) { s.t += dt; const end = s.t > s.secs || P.dead; if (end || P.busy) { if (!P.busy) P.pos.y = 0; if (end) this.feels.delete(P); continue; } const w = ease.io(clamp(Math.min(s.t, s.secs - s.t) / .45)); if (s.kind === 'grief') { P.j.head.rotation.x += .38 * w; P.j.head.rotation.y += .08 * w * Math.sin(s.t * 2.6); P.j.upper.rotation.x += .12 * w; } else { const k = Math.abs(Math.sin(s.t * 7 + P.phase)); P.pos.y = .1 * k * w; P.j.head.rotation.x -= .09 * w; P.j.head.rotation.z += .05 * w * Math.sin(s.t * 5); } }

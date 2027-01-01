@@ -2,14 +2,14 @@
 // say: funny, angry, confident, funny. lift: what they say when you keep poking them. Clips: quips/s_<w|b>p<a-h><1-4, 7-8>.mp3
 export const CREW = {
   w: [
-    { name: 'Barnacle Bill', say: ["I've been dead twice. Didn't care for it.", 'Forty years at sea, and they still put me in front!', "I've buried better navies than this one.", 'My knees can smell a storm. So can everyone else.'], lift: ["Stop prodding me! Bits fall off!", "Poke me again and I'll crumble, sonny."] },
-    { name: 'Tiny Tom', say: ['Tom hungry. Is that bishop made of ham?', 'Who touched Tom\'s sandwich? WHO?', 'Tom not scared. Tom is the scary thing.', 'Tom count to eight once. Very proud day.'], lift: ["Tom ticklish! Tom very ticklish!", "You poke Tom. Tom poke back. You not like it."] },
-    { name: 'Mad Meg', say: ['I named my knife Gerald. Gerald likes you.', "Stop staring at me, or I'll give you something to stare with!", 'Eight of them, one of me. Poor things.', "I'm not mad. The parrot told me so."], lift: ["Poke me again, and Gerald pokes back.", "Hands! Or Gerald gets involved."] },
-    { name: 'Grim', say: ['I had a dream about you. You were not in all of it.', 'I hate mornings. I hate evenings. I hate that horse.', 'They will scream. They always scream.', 'I tried smiling once. Three men fainted.'], lift: ["Your finger is warm. I do not like it.", "I know where that finger lives."] },
-    { name: 'Lucky Jack', say: ['Careful with the face. It pays the bills.', "Who's been using my comb? This is war!", "Relax. I'll be a queen by supper.", 'I winked at their queen. I think she fainted.'], lift: ["Easy, mate. Buy me a drink first.", "Mind the hair!"] },
-    { name: 'Mouse', say: ["Is it too late to be a baker?", "Stop shoving! I'm already at the front!", "I can do this. I can do this. I can... who said boo?", "If anyone asks, I'm a barrel."], lift: ["Ah! Who's there? Who's poking?", "Please stop. I bruise like a peach."] },
-    { name: 'Red Rory', say: ["I'm not angry. This is just my face!", "Let me at 'em! Let me at 'em right now!", "One of me is worth ten of them!", "I punched a wave once. It started it!"], lift: ["Poke me one more time! One more time!", "That's it! Hold my rum!"] },
-    { name: 'Two-Teeth Pete', say: ["I've got two teeth, and they don't get on.", 'Who ate the last biscuit? It was load bearing!', "I've sunk three ships. Two were ours.", "I can't read, but I can bite."], lift: ["Oi! I'm ticklish!", "Careful where you poke. I bite. Slowly."] }
+    { name: '"Old Dad" Fenwick', say: ["I've been dead twice. Didn't care for it.", 'Forty years at sea, and they still put me in front!', "I've buried better navies than this one.", 'My knees can smell a storm. So can everyone else.'], lift: ["Stop prodding me! Bits fall off!", "Poke me again and I'll crumble, sonny."] },
+    { name: 'Tiny Gibbens', say: ['Gibbens hungry. Is that bishop made of ham?', 'Who touched Gibbens\'s sandwich? WHO?', 'Gibbens not scared. Gibbens is the scary thing.', 'Gibbens count to eight once. Very proud day.'], lift: ["Gibbens ticklish! Gibbens very ticklish!", "You poke Gibbens. Gibbens poke back. You not like it."] },
+    { name: 'Mad Mary Read', say: ['I named my knife Gerald. Gerald likes you.', "Stop staring at me, or I'll give you something to stare with!", 'Eight of them, one of me. Poor things.', "I'm not mad. The parrot told me so."], lift: ["Poke me again, and Gerald pokes back.", "Fingers! Or Gerald gets involved."] },
+    { name: 'Israel Hands', say: ['I had a dream about you. You were not in all of it.', 'I hate mornings. I hate evenings. I hate that horse.', 'They will scream. They always scream.', 'I tried smiling once. Three men fainted.'], lift: ["Your finger is warm. I do not like it.", "I know where that finger lives."] },
+    { name: 'Dandy Will Fernon', say: ['Careful with the face. It pays the bills.', "Who's been using my comb? This is war!", "Relax. I'll be a queen by supper.", 'I winked at their queen. I think she fainted.'], lift: ["Easy, mate. Buy me a drink first.", "Mind the hair!"] },
+    { name: 'Pip Morton', say: ["Is it too late to be a baker?", "Stop shoving! I'm already at the front!", "I can do this. I can do this. I can... who said boo?", "If anyone asks, I'm a barrel."], lift: ["Ah! Who's there? Who's poking?", "Please stop. I bruise like a peach."] },
+    { name: 'Red Owen Roberts', say: ["I'm not angry. This is just my face!", "Let me at 'em! Let me at 'em right now!", "One of me is worth ten of them!", "I punched a wave once. It started it!"], lift: ["Poke me one more time! One more time!", "That's it! Hold my rum!"] },
+    { name: 'Two-Teeth Tom Bourn', say: ["I've got two teeth, and they don't get on.", 'Who ate the last biscuit? It was load bearing!', "I've sunk three ships. Two were ours.", "I can't read, but I can bite."], lift: ["Oi! I'm ticklish!", "Careful where you poke. I bite. Slowly."] }
   ],
   b: [
     { name: 'Percival', say: ['My father owns a castle. Not that one. A bigger one.', 'Who put a Percival in the front row? This is an outrage!', 'Observe, gentlemen. This is how a hero stands.', 'I shall be promoted any moment now. Any moment.'], lift: ["Stop prodding me! Do you know who my father is?", "I am a gentleman, sir, not a biscuit!"] },
@@ -30,8 +30,8 @@ export const COURT = {
   wn: ['The horse wants a raise. So do I.', "Quit shovin'! She bites!", "We don't go around. We go over."],
   wr: ["It's damp in here, and the cannon snores.", null /* now names whoever is really there: banter.js BLOCKED */, 'Give me one straight line. Just one.'],
   bk: ['My wig has its own cabin.', 'Who let pirates on my ocean?', 'Britannia rules the waves. I merely supervise.'],
-  bq: ['One could murder a biscuit.', 'That pirate woman is wearing my shade of red!', 'We have never lost. We simply stop counting.'],
+  bq: ['One could murder a biscuit. Or a duke.', 'That strumpet is wearing my shade of red.', 'Four husbands, three wars, and now this. I need a drink.'],
   bb: ['I have a map. It is mostly tea stains.', 'Discipline! Or I shall raise an eyebrow!', 'Everything is going precisely to plan.'],
-  bn: ['He has eaten my orders again.', 'Mud! On a white horse! Savages!', 'I ride at dawn. After breakfast. Ish.'],
+  bn: ['He has eaten my orders again.', 'Mud! On a clean horse! Savages!', 'I ride at dawn. After breakfast. Ish.'],
   br: ['Somebody has left a window open.', 'No, you may not use the cannon as a bin!', 'I have not moved in an hour. Magnificent.']
 };

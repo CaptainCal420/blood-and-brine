@@ -1,11 +1,12 @@
 // Pirate victory: the Lord Admiral walks the plank, and something different is waiting every time.
+import { coil } from './rope.js?v=1';
 import * as THREE from 'three';
 import { V3, rand, pick, clamp, lerp, ease, WATER_Y, RIM } from './util.js';
-import { Piece } from './pieces.js?v=15';
-import { Part, inst, tor, box } from './models.js?v=6';
-import { Party } from './party.js?v=6';
-import { captainsChair, Hanging } from './gallows.js?v=9';
-import { Megalodon, SeaSerpent, Angler, Crab, Drowned, Maw } from './creatures.js?v=6';
+import { Piece } from './pieces.js?v=16';
+import { Part, inst, tor, box } from './models.js?v=7';
+import { Party } from './party.js?v=7';
+import { captainsChair, Hanging } from './gallows.js?v=10';
+import { Megalodon, SeaSerpent, Angler, Crab, Drowned, Maw } from './creatures.js?v=7';
 const PI = Math.PI, Z = 3, ROOT = 9, TIP = 13.4, TOP = 1.15, CX = V3(1, 0, 0), CHAIR = V3(6.9, 0, -1.8), AIM = V3(TIP, 0, Z).sub(CHAIR).setY(0).normalize();
 const step = (x, a, b) => ease.io(clamp((x - a) / (b - a)));
 export const ENDINGS = [
@@ -101,7 +102,7 @@ export class Endings {
     this.party('w', cal); S([4, 2.6, -3.5], [0, 5.2, -11.7], 44); S([2.8, 3.2, -4.6], [1.2, 5.2, -11.7], 40, 2.4, ease.lin); tw(1.9, k => w.raise(k), ease.io); await wait(2.4); w.raise(1); await this.feteShots(S, wait);
     d.ui.killcam(false); C.position.copy(cam.p).copy(d.drift(cam.p, cam.l)); C.fov = 46; C.updateProjectionMatrix(); d.controls.target.copy(cam.l); d.active = false; d.skipping = false; d.V = d.A = null; d.stop = d.slowT = 0; d.tempo = 1; for (const p of [...this.moved, ...this.extras]) p.root.visible = !p.stash; K.dead = true; K.dispose(); if (this.ropes) this.d.scene.remove(this.ropes); if (this.beast) this.beast.g.visible = false; au.victory(true); this.last = { id, ok }; return E;
   }
-  rope(K) { const q = new Part(); for (const y of [.14, .24, .34]) q.add(tor(.3, .028, PI * 2, 36), 0xb89a62, 'm', [0, y, .01], [PI / 2, 0, 0], [1.02, .8, 1]); q.add(tor(.06, .02, PI * 2, 18), 0xb89a62, 'm', [0, .24, .26]); K.j.upper.add(inst(q.tpl())); K.blend({ ik: 0, armR: [.62, 0, .06], foreR: [-.1, 0, .85], armL: [.62, 0, -.06], foreL: [-.1, 0, -.85], thR: [0, 0, -.06], thL: [0, 0, .06], head: [.1, 0, 0] })(1); }
+  rope(K) { const q = new Part(); for (const y of [.14, .24, .34]) q.add(coil(.3, .03), 0xc8aa6e, 'm', [0, y, .01], [PI / 2, 0, 0], [1.02, .8, 1]); q.add(coil(.06, .022), 0xc8aa6e, 'm', [0, .24, .26]); K.j.upper.add(inst(q.tpl())); K.blend({ ik: 0, armR: [.62, 0, .06], foreR: [-.1, 0, .85], armL: [.62, 0, -.06], foreL: [-.1, 0, -.85], thR: [0, 0, -.06], thL: [0, 0, .06], head: [.1, 0, 0] })(1); }
   /** Knees knocking on the last board. */
   tense(K) { this.wob = true; const d = this.d, loop = () => d.tw(.12, () => { if (this.wob && !K.dead) { const s = Math.sin(this.t * 34) * .035, t = Math.sin(this.t * 3.1); K.pose.thR = [s, 0, -.03]; K.pose.thL = [-s, 0, .03]; K.pose.upper = [.12 + t * .1, t * .06, t * .05]; K.apply(); this.bend(.42 + Math.sin(this.t * 6) * .03); K.pos.y = this.h(K.pos.x); } }).then(() => { if (this.wob && d.active && !d.skipping) loop(); }); loop(); }
   /** Off the end he goes. */

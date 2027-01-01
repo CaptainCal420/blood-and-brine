@@ -1,6 +1,6 @@
-import { CREW, COURT } from './cast.js?v=2'; import { BLOCKED, CLEAR } from './banter.js?v=1'; import { inTheWay } from './career.js?v=1';
+import { CREW, COURT } from './cast.js?v=3'; import { BLOCKED, CLEAR } from './banter.js?v=2'; import { inTheWay } from './career.js?v=1';
 /** Lines that say something about the board are only said when it is true. L: everybody alive. */
-const some = (L, t, c) => L.some(p => p.type === t && (!c || p.color === c)), TRUE = { wpb1: (P, L) => some(L, 'b'), wpd2: (P, L) => some(L, 'n'), wpc3: (P, L) => L.filter(p => p.color === 'b').length >= 8, wpe4: (P, L) => some(L, 'q', 'b'), bpc1: (P, L) => some(L, 'n', 'b'), bpd2: (P, L) => L.filter(p => p.color === 'b' && p.type === 'p').length > 2, bq_say2: (P, L) => some(L, 'q', 'w'), br_say3: P => (P.born || P.sq) === P.sq, wr_say2: () => false, wr_say3: (P, L) => !!inTheWay(P, L) };
+const some = (L, t, c) => L.some(p => p.type === t && (!c || p.color === c)), TRUE = { bpf1: (P, L, D) => !!D.blood, bpf4: (P, L, D) => !!D.night, wpb1: (P, L) => some(L, 'b'), wpd2: (P, L) => some(L, 'n'), wpc3: (P, L) => L.filter(p => p.color === 'b').length >= 8, wpe4: (P, L) => some(L, 'q', 'b'), bpc1: (P, L) => some(L, 'n', 'b'), bpd2: (P, L) => L.filter(p => p.color === 'b' && p.type === 'p').length > 2, bq_say2: (P, L) => some(L, 'q', 'w'), br_say3: P => (P.born || P.sq) === P.sq, wr_say2: () => false, wr_say3: (P, L) => !!inTheWay(P, L) };
 // What a piece says when you keep poking it. Clips: assets/audio/quips/s_<piece><n>.mp3, n from 1. null: a recording no longer used.
 export const QUIPS = {
   wk: [null, null, 'Touch the coat one more time. I dare ye.', "I'm a king, not a bloody doorbell!", "Poke me again, and ye'll lose the finger."],
@@ -9,7 +9,7 @@ export const QUIPS = {
   wn: ["Oi! You're makin' the horse seasick!", null, 'She kicks, ye know. So do I.'],
   wr: [null, null, null, "I weigh four tons. Poke all you like.", "Careful. I'm loaded. And so's the cannon.", "One more poke, and the cannon pokes back."],
   bk: ['Unhand me! This wig is older than you are!', 'Do you fondle all your admirals, or only me?', 'Indecision, sir, is a hanging offence.'],
-  bq: [null, 'You have spilled the tea. Guards!', "Do let us know when you've learned the game, dear."],
+  bq: [null, 'You have spilled the tea. I have hanged men for less.', "Poke me again, dear. My last three husbands did."],
   bb: ['Is this a strategy, or a nervous condition?', 'I have medals for waiting. I did not expect to earn another.', 'Diagonally, man! It is not complicated!'],
   bn: ['I say! Kindly stop jostling the horse.', 'He has a better pedigree than you, and a better plan.', "It's an L, old boy. L. As in loser."],
   br: [null, 'The masonry is listed, you know.', 'Straight lines. Even you can manage straight lines.'],
@@ -49,7 +49,7 @@ export class Quips {
   }
   /** This one says a line it has not said lately, to suit how the game is going for its side. */
   pipe(P, ahead = 0, pieces = []) {
-    const key = this.name(P) + P.color, T = this.told.get(key) || { n: 0, used: [] }, alive = pieces.filter(p => !p.dead), all = lines(P).say.filter(l => !TRUE[l.id] || TRUE[l.id](P, alive)), at = P.key === 'wr' && alive.length ? inTheWay(P, alive) : undefined; if (at !== undefined) { const k = at && (at.type === 'p' ? 'abcdefgh'[at.who] : at.type), i = Math.floor(Math.random() * CLEAR.length); all.push(at ? { id: `block_wr_${k}`, text: BLOCKED[k], mood: 'angry' } : { id: `clear_wr${i + 1}`, text: CLEAR[i], mood: 'bold' }); }
+    const key = this.name(P) + P.color, T = this.told.get(key) || { n: 0, used: [] }, alive = pieces.filter(p => !p.dead), all = lines(P).say.filter(l => !TRUE[l.id] || TRUE[l.id](P, alive, this.deck?.() || {})), at = P.key === 'wr' && alive.length ? inTheWay(P, alive) : undefined; if (at !== undefined) { const k = at && (at.type === 'p' ? 'abcdefgh'[at.who].replace('b', 'pb') : at.type), i = Math.floor(Math.random() * CLEAR.length); all.push(at ? { id: `block_wr_${k}`, text: BLOCKED[k], mood: 'angry' } : { id: `clear_wr${i + 1}`, text: CLEAR[i], mood: 'bold' }); }
     const lead = P.color === 'w' ? ahead : -ahead, want = lead < -1 ? 'angry' : lead > 1 ? 'bold' : 'funny'; if (T.used.length >= all.length) T.used = T.used.slice(-1);
     const left = all.filter(l => !T.used.includes(l.id)), fit = left.filter(l => l.mood === want), pool = fit.length && Math.random() < .6 ? fit : left, pickd = pool[Math.floor(Math.random() * pool.length)];
     T.n++; T.used.push(pickd.id); this.told.set(key, T); this.last = P; this.say(P, pickd); if (at && pickd.id.startsWith('block')) this.bonds?.looks.set(at, { at: P, t: 0, secs: 3 }); this.el.classList.add('chat'); return pickd;

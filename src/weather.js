@@ -127,23 +127,23 @@ export class Weather {
       .lerp(this.tint.set(this.last === 1 ? 0xe3a562 : this.last === 2 ? 0x632029 : 0x86898b),k);
     this.wx.set(x,wet,this.wx.z+dt*(1.25+wet),fog.density+.003);
     const movie = g.dir?.active || g.endings?.on;
-    if (movie || end || x < .8 || this.motion?.matches) {
+    if (movie || end || x < .4 || this.motion?.matches) {
       this.delay = this.flash = 0;
     } else {
       if ((this.next -= dt) <= 0) {
-        this.next = rand(8,20); this.flash = .85; this.km = rand(.65,1.75); this.delay = this.km/.343;
+        const fury = clamp((x-.4)/.5); this.next = rand(10,19)*(1-.72*fury)+1.2; this.flash = .85; this.km = rand(.3,1.5)*(1.15-.5*fury); this.delay = this.km/.343; g.salts?.strike(); if (this.km < .55 && g.salts) g.salts.wait = this.delay+1.3; // the worse it gets, the oftener and the nearer
       }
       if (this.delay > 0 && (this.delay -= dt) <= 0) thunder(g.audio,this.km);
     }
     this.flash = Math.max(0,this.flash-dt);
     const pulse = Math.sin(Math.PI*this.flash/.85)**2;
-    w.sky.uFlash.value = w.sea.uFlash.value = pulse*.32;
+    w.sky.uFlash.value = w.sea.uFlash.value = pulse*(.3+.16*x);
     if (movie) {
       if (this.lift && w.moon.intensity === this.lift) w.moon.intensity = w.moonI;
       this.lift = 0;
       return;
     }
-    w.moon.intensity = w.moonI*(1+.24*pulse);
+    w.moon.intensity = w.moonI*(1+(.24+.3*x)*pulse);
     this.lift = pulse ? w.moon.intensity : 0;
     w.moon.color.set(n ? 0xffdfb4 : 0xd4e2ff).lerp(this.tint.set(0xcadfff),.1*x)
       .lerp(this.tint.set(this.last === 1 ? 0xffce86 : this.last === 2 ? 0xff8274 : 0xdadada),.1*k);

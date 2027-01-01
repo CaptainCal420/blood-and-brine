@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { V3, rand, noiseTex } from './util.js';
 import { E, K, sculpt, line } from './sculpt.js';
-import { Part, materials, cyl, tor } from './models.js?v=6';
+import { Part, materials, cyl, tor } from './models.js?v=7';
 const PI = Math.PI, TOP = 2.86, N = 40, EMB = 16, SMK = 8;
 /** One torch, its foot at the origin. */
 export function torch() {

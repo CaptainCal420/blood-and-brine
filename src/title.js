@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { V3, clamp, lerp } from './util.js';
 import { E, K, M2, sculpt } from './sculpt.js';
-import { Part, box } from './models.js?v=6';
+import { Part, box } from './models.js?v=7';
 const PI = Math.PI, $ = id => document.getElementById(id), BONE = 0xd9c9a2, BEAT = 60 / 84, FAR = 5;
 /** A lamp of its own, in the shader, so that lighting the title does not relight the deck: a warm key from the upper left, red from below that swells with the drums. */
 const LAMP = { value: 0 };

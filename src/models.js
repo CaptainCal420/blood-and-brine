@@ -3,13 +3,16 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { V3, rand, noiseTex, clamp } from './util.js';
+/** The light along every figure's edge. The kill-cams lend it a colour. */
+export const RIMLIGHT = { value: new THREE.Vector3(.62, .8, 1.1) };
+import { coil } from './rope.js?v=1';
 import { E, K, M2, sculpt, sheet, folds, line, drape, brim } from './sculpt.js';
 const PI = Math.PI;
 let MATS;
 export function materials() {
   if (MATS) return MATS; const n = noiseTex(256, 1), S = o => new THREE.MeshStandardMaterial(o);
   // Moonlight catching the edges, so dark coats stand clear of dark planks.
-  const rim = (m, k) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float rf = pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 3. ) * mix( 1., .1, smoothstep( .12, .5, dot( diffuseColor.rgb, vec3( .3, .59, .11 ) ) ) ); outgoingLight += ( diffuseColor.rgb * .55 + .05 ) * vec3( .62, .8, 1.1 ) * rf * ${k.toFixed(2)};\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'rim' + k; return m; };
+  const rim = (m, k) => { m.onBeforeCompile = s => { s.uniforms.uRim = RIMLIGHT; s.fragmentShader = 'uniform vec3 uRim;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `float rf = pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 3. ) * mix( 1., .1, smoothstep( .12, .5, dot( diffuseColor.rgb, vec3( .3, .59, .11 ) ) ) ); outgoingLight += ( diffuseColor.rgb * .55 + .05 ) * uRim * rf * ${k.toFixed(2)};\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'rimu' + k; return m; };
   // Polished steel: a bright line where it turns away from you, and a gleam that runs up to the point every few seconds.
   const steel = m => { m.onBeforeCompile = s => { s.uniforms.uGleam = GLEAM; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vAlong; varying float vWho;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAlong = position.z; vWho = fract( sin( floor( modelMatrix[3].x * 2. ) * 12.9 + floor( modelMatrix[3].z * 2. ) * 78.2 ) * 437.5 );'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGleam; varying float vAlong; varying float vWho;').replace('#include <opaque_fragment>', `float gf = pow( 1. - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 2.5 ), gz = fract( uGleam * .24 + vWho ) * 5. - .4; outgoingLight += vec3( .55, .68, .85 ) * gf * .5 + vec3( 1., .97, .88 ) * .5 * smoothstep( .07, 0., abs( vAlong + normal.y * .05 - gz ) );\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'steel'; return m; };
   return MATS = {
@@ -255,7 +258,7 @@ export const DEF = {
   },
   wn() { // Boarding Hook Raider
     const lo = pelvis(new Part(), 0x2b2a2c, 1.05); tails(lo, C.brown, .32, .42, .6, { n: 6 }); belt(lo, C.darkL, .035, C.steel); for (let i = 0; i < 16; i++) lo.add(tor(.03, .009, PI * 2, 14), C.gun, 's', [Math.sin(i * .3 - 2.3) * .26, -.03 - Math.sin(i * .196) * .06, Math.cos(i * .3 - 2.3) * .2], [i % 2 * 1.5, i * .3, 0]);
-    const up = torso(new Part(), C.skinB, 1.1, 1.08, { mat: 'k', fold: 0 }); coat(up, C.brown, 1.11, 1.08, { open: .12, g: .022 }); cross(up, C.darkL, 1.11, 1.08, .032); up.add(cyl(.05, .05, .02), C.steel, 's', [0, .33, front(1.1, 1.08, .05, 0, .33)], [PI / 2, 0, 0]).add(tor(.05, .01), C.brass, 's', [0, .33, front(1.1, 1.08, .05, 0, .33) + .01]); for (let i = 0; i < 3; i++) up.add(tor(.19 - i * .012, .03), 0x9a865c, 'm', [.04, .3, -.24 - i * .035], [0, .1 * i, 0]); up.put(W.blunder(), [-.05, .2, -.3], [-PI / 2 + .2, 0, .5]);
+    const up = torso(new Part(), C.skinB, 1.1, 1.08, { mat: 'k', fold: 0 }); coat(up, C.brown, 1.11, 1.08, { open: .12, g: .022 }); cross(up, C.darkL, 1.11, 1.08, .032); up.add(cyl(.05, .05, .02), C.steel, 's', [0, .33, front(1.1, 1.08, .05, 0, .33)], [PI / 2, 0, 0]).add(tor(.05, .01), C.brass, 's', [0, .33, front(1.1, 1.08, .05, 0, .33) + .01]); for (let i = 0; i < 3; i++) up.add(coil(.19 - i * .012, .032), 0xb09a66, 'm', [.04, .3, -.24 - i * .035], [0, .1 * i, 0]); up.put(W.blunder(), [-.05, .2, -.3], [-PI / 2 + .2, 0, .5]);
     const h = face(new Part(), C.skinB, { patch: 1, hair: C.hair, jaw: 1.18, nose: 1.25 }); hair(h, C.hair); h.add(sculpt([E(0, .1, .075, .104, .062, .085), M2(K(.14, .22, .02, .1, .11, .075, .02, .028)), M2(K(.01, .17, .187, .07, .14, .155, .016, .011)), E(0, .137, .2, .034, .012, .03, { sub: 1, k: .01 })], { res: .012, k: .03, warp: (x, y) => .004 * Math.sin(x * 120 + y * 25) }), C.hair, 'm').add(sculpt([K(0, .2, -.19, 0, .02, -.24, .042, .03), K(0, .02, -.24, 0, -.16, -.22, .03, .01)], { res: .015, warp: (x, y) => .006 * Math.sin(y * 70) }), C.hair, 'm').add(tor(.026, .006), C.gold, 's', [-.165, .17, 0]);
     const t = bandana(new Part(), HAT.n);
     return { scale: 1.04, lo, up, h, hat: t, ...legs({ pants: 0x2b2a2c, boot: C.darkL, cuff: C.leather, baggy: 1, r: .106 }), ...arms({ r: .094, sleeve: C.brown, fore: C.skinB, hand: C.skinB, pad: C.leather, padMat: 'k', bracer: C.darkL }), w1: W.axe(), w2: W.axe(), rest: 'axes' };
@@ -303,7 +306,7 @@ export const DEF = {
   },
   bn() { return DEF._tar(0); },
   _tar(gun) { // Boatswain / gun captain
-    const sk = gun ? C.skinA : C.skinB, lo = flaps(pelvis(new Part(), C.facing, 1.04), C.coatW, .15, .02); belt(lo, C.darkL, .04, C.brass); if (!gun) { lo.add(tor(.09, .022), 0x9a865c, 'm', [-.24, -.12, .02], [0, PI / 2, 0]).add(tor(.075, .022), 0x9a865c, 'm', [-.26, -.12, .02], [0, PI / 2, 0]); }
+    const sk = gun ? C.skinA : C.skinB, lo = flaps(pelvis(new Part(), C.facing, 1.04), C.coatW, .15, .02); belt(lo, C.darkL, .04, C.brass); if (!gun) { lo.add(coil(.09, .023), 0xb09a66, 'm', [-.24, -.12, .02], [0, PI / 2, 0]).add(coil(.075, .023), 0xb09a66, 'm', [-.26, -.12, .02], [0, PI / 2, 0]); }
     const w = gun ? 1 : 1.12, d = gun ? 1 : 1.1, up = torso(new Part(), C.white, w, d), P = TORSO(w, d, .0065); for (let i = 0; i < 7; i++) { const y = .03 + i * .08; up.add(sculpt(P, { res: .0165, k: .07, ymin: y - .0165, ymax: y + .0165, ao: 0, warp: folds(.004, 22) }), 0x24407c, 'm'); }
     coat(up, C.coatW, w, d, { open: .125, g: .024 }); buttons(up, C.brass, [.19, -.19], [.12, .22, .32, .42], w, d, .026, .016); if (!gun) { up.add(line([[-.07, .6, .1], [-.02, .47, .2], [0, .36, .225], [.02, .47, .2], [.07, .6, .1]], .007), C.brass, 's').add(cap(.012, .07), C.brass, 's', [0, .33, .235], [0, 0, 1.2]); }
     up.add(sculpt([M2(K(.03, .57, .13, .1, .62, .03, .026, .03)), M2(K(.1, .62, .03, 0, .63, -.1, .03, .03)), E(0, .55, .145, .032, .03, .025), K(.0, .54, .15, .03, .42, .19, .02, .03), K(0, .54, .15, -.04, .43, .19, .02, .028)], { res: .013, k: .02, warp: folds(.004, 40) }), gun ? 0x1a1c22 : C.facing, 'm');

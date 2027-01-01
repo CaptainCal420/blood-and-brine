@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, ease } from './util.js';
 import { GLYPHS } from './glyphs.js?v=1';
-import { lit } from './title.js?v=1';
+import { lit } from './title.js?v=2';
 const PI = Math.PI, $ = id => document.getElementById(id), FAR = 7, SHAPES = {}, GEO = {}, EM = .74, back = k => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2, still = matchMedia('(prefers-reduced-motion: reduce)');
 function shapes(ch) {
   if (SHAPES[ch]) return SHAPES[ch]; const p = new THREE.ShapePath();

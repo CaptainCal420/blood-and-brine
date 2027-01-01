@@ -1,10 +1,10 @@
 // Twelve characters on a segmented dismemberment rig, plus the rigid-body world their pieces fall into.
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, onBoard, sqToPos, canvas, canvasTex, GRAV, WATER_Y } from './util.js';
-import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js?v=6';
+import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js?v=7';
 import { addMouth } from './lips.js?v=2';
-import { crewHead } from './crew.js?v=5';
-import { steed, SADDLE, Mount } from './steeds.js?v=7';
+import { crewHead } from './crew.js?v=6';
+import { steed, SADDLE, Mount } from './steeds.js?v=8';
 const PI = Math.PI, RIDE = { horse: .88, man: .77, film: { horse: 1.22, man: 1 }, thR: [-1.0, .1, -.62], thL: [-1.0, -.1, .62], shR: [1.25, 0, .3], shL: [1.25, 0, -.3], armR: [-.55, .12, -.14], armL: [-.55, -.12, .14], foreR: [-.95, .3, 0], foreL: [-.95, -.3, 0] }; // knights ride on the board and fight on foot in the kill-cams
 export { materials };
 // ---------- poses. Joint eulers (YXZ); wR/wL are weapon directions in body space.

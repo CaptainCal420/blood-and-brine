@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { canvas, canvasTex } from './util.js';
-import { Part, inst, materials, cyl, sph, tor, HAT, C } from './models.js?v=6';
+import { Part, inst, materials, cyl, sph, tor, HAT, C } from './models.js?v=7';
 import { cloth } from './flags.js?v=2';
 
 const categories = { hat:'Pawn hats', steel:'Blade finish', flag:'Victory flag', dance:'Victory dance', trim:'Board trim' };

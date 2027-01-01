@@ -2,6 +2,8 @@
 import { rand, pick, clamp } from './util.js';
 const N = { D2: 73.42, F2: 87.31, G2: 98, A2: 110, Bb2: 116.54, C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196, A3: 220, Bb3: 233.08, C4: 261.63, 'C#4': 277.18, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, Bb4: 466.16, C5: 523.25, D5: 587.33 };
 
+/** The Navy's victory song, e.g. 'assets/music/navy_win.mp3'. null until there is one. */
+const NAVY_SONG = null;
 export class GameAudio {
   constructor() { this.ctx = null; this.buf = {}; this.stems = [null, null, null]; this.vol = { master: .85, music: .5, sfx: .9, voice: 1 }; this.stage = 0; this.mode = 'orchestra'; this.lastVoice = 0; this.log = []; this.ready = null; }
   /** Must be called from a user gesture. */
@@ -9,7 +11,7 @@ export class GameAudio {
     if (this.ctx) { this.ctx.resume(); return this.ready; }
     const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(); const g = v => { const x = c.createGain(); x.gain.value = v; return x; };
     this.master = g(this.vol.master); const comp = c.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .2; this.master.connect(comp).connect(c.destination);
-    this.bus = { music: g(this.vol.music), sfx: g(this.vol.sfx), voice: g(this.vol.voice) }; this.duck = g(1); this.under = c.createBiquadFilter(); this.under.type = 'lowpass'; this.under.frequency.value = 20000; this.bus.music.connect(this.duck).connect(this.under).connect(this.master); this.bus.sfx.connect(this.master); this.bus.voice.connect(this.master);
+    this.bus = { music: g(this.vol.music), sfx: g(this.vol.sfx), voice: g(this.vol.voice) }; this.duck = g(1); this.under = c.createBiquadFilter(); this.under.type = 'lowpass'; this.under.frequency.value = 20000; this.hole = g(1); this.calm = g(1); this.calm.connect(this.bus.sfx); this.bus.music.connect(this.duck).connect(this.hole).connect(this.under).connect(this.master); this.bus.sfx.connect(this.master); this.bus.voice.connect(this.master);
     const L = c.sampleRate * 2.4, ir = c.createBuffer(2, L, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3.2); } this.verb = c.createConvolver(); this.verb.buffer = ir; const vg = g(.32); this.verb.connect(vg).connect(this.master);
     const nb = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; this._ambience(); this.scoreG = g(this.war || this.wantWar ? 0 : 1); this.scoreG.connect(this.bus.music); this.synthG = g(0); this.synthG.connect(this.scoreG); this.layers = [g(1), g(0), g(0)]; this.layers.forEach(l => l.connect(this.synthG)); this._sequencer();
     return this.ready = this._load();
@@ -29,7 +31,9 @@ export class GameAudio {
     if (this.cur && this.cur.b === src && !force) return; if (this.cur && this.cur.n) { const o = this.cur; o.g.gain.setTargetAtTime(0, t, .7); o.n.stop(t + 4); } this.cur = { b: src }; if (src) { const n = c.createBufferSource(), g = c.createGain(); n.buffer = src; n.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(1, t, .8); n.connect(g).connect(this.scoreG); n.start(); this.cur = { b: src, n, g }; }
   }
   /** Techno shanty for a pirate win: takes over from the score until the deck is cleared. */
-  victory(on) {
+  victory(on, side = 'w') {
+    if (on && side === 'b') { if (!NAVY_SONG || !this.ctx || this.jig) return; (this.navyBuf ||= fetch(NAVY_SONG).then(r => r.arrayBuffer()).then(b => this.ctx.decodeAudioData(b)).catch(() => null)).then(b => { if (!b || this.jig || !this.wantNavy) return; const t = this.ctx.currentTime, n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = b; n.loop = true; g.gain.value = .9; n.connect(g).connect(this.bus.music); n.start(); this.jig = { n, g }; this.synthG.gain.setTargetAtTime(0, t, .2); if (this.cur?.g) this.cur.g.gain.setTargetAtTime(0, t, .2); }); this.wantNavy = true; return; }
+    if (!on) this.wantNavy = false;
     if (!this.ctx || !!this.jig === on || (on && !this.buf.shanty)) return; const t = this.ctx.currentTime;
     if (on) { const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = this.buf.shanty; n.loop = true; n.loopStart = 3.64; n.loopEnd = 3.64 + 20 * 240 / 132; /* twenty bars at 132 bpm */ g.gain.value = .9; n.connect(g).connect(this.bus.music); n.start(); this.jig = { n, g }; this.synthG.gain.setTargetAtTime(0, t, .2); if (this.cur && this.cur.g) this.cur.g.gain.setTargetAtTime(0, t, .2); }
     else { this.jig.g.gain.setTargetAtTime(0, t, .3); this.jig.n.stop(t + 2); this.jig = null; if (this.cur && this.cur.g) this.cur.g.gain.setTargetAtTime(1, t, .8); else this.synthG.gain.setTargetAtTime(.8, t, .8); }
@@ -43,6 +47,8 @@ export class GameAudio {
   titleBeat() { return this.war && this.ctx.state === 'running' ? (this.ctx.currentTime - this.war.t) * 84 / 60 : null; }
   /** A king in check: the score sinks until only its bones are left. */
   dread(on) { if (!this.ctx || !!this.dreading === on) return; this.dreading = on; const t = this.ctx.currentTime, f = this.under.frequency; f.cancelScheduledValues(t); f.setTargetAtTime(on ? 260 : 20000, t, on ? .35 : .5); }
+  /** A breath of nothing just before the blow: sea and music drop away, and come back with it. */
+  pocket(d = .13) { if (!this.ctx) return; const t = this.ctx.currentTime; for (const g of [this.hole, this.calm]) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(.04, t, .012); g.gain.setTargetAtTime(1, t + d, .05); } this.pockets = (this.pockets || 0) + 1; }
   duckMusic(v = .4, d = 2) { if (!this.ctx) return; const t = this.ctx.currentTime, g = this.duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, .08); g.setTargetAtTime(1, t + d, .7); }
   /** Synthesised fallback score: original D-minor 6/8 anthem in three stackable layers. */
   _sequencer() {
@@ -53,7 +59,7 @@ export class GameAudio {
     setInterval(() => { if (!this.seqOn || c.state !== 'running') { next = Math.max(next, c.currentTime + .1); return; } while (next < c.currentTime + .25) { const bar = Math.floor(step / 6) % 8, i = step % 6, t = next, [a, b, d] = this.layers, f = N[ost[bar][i]]; osc('sawtooth', f, t, .19, i % 3 ? .1 : .17, a, 1300); osc('sawtooth', f, t, .19, .07, a, 900, 9); if (i === 0) { drum(t, .55, 52, a); osc('sawtooth', N[ost[bar][0]], t, 1.05, .05, a, 500, -6); } if (i === 3) drum(t, .3, 66, a);
       if (i === 0 || i === 3 || i === 5) drum(t, .42, i ? 80 : 58, b); this._n(t, .05, 3800, 'bandpass', i % 3 ? .05 : .12, b); const m = at[step % 48]; if (m) { const L = m[1] * .178; osc('square', N[m[0]], t, L, .04, b, 2300, 5); osc('sawtooth', N[m[0]], t, L, .055, b, 2600, -5); for (const x of [-7, 0, 7]) osc('sawtooth', N[m[0]] / 2, t, L, .075, d, 1500, x); osc('sawtooth', N[m[0]], t, L, .06, d, 2800); } drum(t, i % 2 ? .22 : .4, 95 - i * 6, d); if (i === 0) for (const x of [1, 1.5, 2]) osc('sawtooth', N[ost[bar][0]] / 2 * x, t, 1.1, .07, d, 700); step++; next += .178; } }, 60);
   }
-  _ambience() { const c = this.ctx, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); n.buffer = this.noise; n.loop = true; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .07; l.frequency.value = .11; lg.gain.value = .04; l.connect(lg).connect(g.gain); n.connect(f).connect(g).connect(this.bus.sfx); n.start(); l.start(); }
+  _ambience() { const c = this.ctx, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); n.buffer = this.noise; n.loop = true; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = .07; l.frequency.value = .11; lg.gain.value = .04; l.connect(lg).connect(g.gain); n.connect(f).connect(g).connect(this.calm); n.start(); l.start(); }
   // ---- synth building blocks
   _n(t, d, f, type, v, out = this.bus.sfx, q = .8, f2 = 0) { const c = this.ctx, n = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); n.connect(b).connect(g).connect(out); n.start(t, rand(1.2), d + .05); return g; }
   _o(t, d, f, f2, type, v, out = this.bus.sfx) { const c = this.ctx, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .05); return g; }

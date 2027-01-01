@@ -1,9 +1,10 @@
 // Set pieces for the finales: the pirate king's chair, the Navy's gallows, and the hanging itself.
 import * as THREE from 'three';
 import { V3, rand, pick, clamp, lerp, ease, WATER_Y } from './util.js';
-import { Piece } from './pieces.js?v=15';
-import { Part, inst, tor, box, cyl, sph, lathe, W, C } from './models.js?v=6';
+import { Piece } from './pieces.js?v=16';
+import { Part, inst, tor, box, cyl, sph, lathe, W, C } from './models.js?v=7';
 import { E, K, M2, sculpt } from './sculpt.js';
+import { ropeMat, laid, coil } from './rope.js?v=1';
 import { planking, velvet, carpet, weave, project } from './paint.js?v=1';
 const cone = (r, h, n = 14) => new THREE.ConeGeometry(r, h, n);
 
@@ -54,12 +55,19 @@ function gallows(g, M) {
   }
   const f = inst(FRAME); f.position.set(GX, 0, GZ); g.add(f); return [1, -1].map(s => { const h = new THREE.Group(), q = inst(FLAP); h.position.set(GX - s * .48, FLOOR - .05, GZ); if (s < 0) q.rotation.y = PI; h.userData.s = s; h.add(q); g.add(h); return h; });
 }
-const ROPE = new THREE.MeshStandardMaterial({ color: 0xb89a62, roughness: .95 });
+const ROPE = ropeMat(0xc2a468);
 
 /** What saves the captain's neck. Every one gets a turn before any repeats. */
+let FOAM; /** The foam a swimmer leaves: a soft V of froth that runs astern. */
+const foam = () => FOAM ||= (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d'); for (let i = 0; i < 1500; i++) { const y = Math.random(), s = Math.random() < .5 ? -1 : 1, spread = .1 + y * .36, x = .5 + s * spread * (.7 + Math.random() * .36) * (Math.random() < .25 ? Math.random() : 1), a = (1 - y) ** 1.1 * (.16 + Math.random() * .6); g.fillStyle = `rgba(226,242,246,${a})`; g.beginPath(); g.ellipse(x * 256, y * 500 + 6, 1 + Math.random() * 6, 1 + Math.random() * 3, Math.random() * 3, 0, 7); g.fill(); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+/** One finger, raised. Returns a hand on it: 0 down, 1 up, -1 put away for good. */
+function salute(K) {
+  const g = new THREE.Group(), skin = new THREE.MeshStandardMaterial({ color: 0xb9805c, roughness: .62 }), add = (geo, m, x, y, z, rx = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.x = rx; g.add(q); return q; }; add(new THREE.CapsuleGeometry(.0162, .036, 6, 14), skin, 0, -.02, 0); add(new THREE.SphereGeometry(.0168, 14, 10), skin, 0, -.045, 0); add(new THREE.CapsuleGeometry(.0148, .032, 6, 14), skin, 0, -.068, 0); add(new THREE.SphereGeometry(.0152, 14, 10), skin, 0, -.09, 0); add(new THREE.CapsuleGeometry(.0136, .024, 6, 14), skin, 0, -.108, 0); add(new THREE.SphereGeometry(.0085, 12, 8), new THREE.MeshStandardMaterial({ color: 0xdcb39a, roughness: .35 }), .0095, -.118, 0).scale.set(.6, 1.35, 1);
+  g.position.set(.02, -.322, .014); g.scale.setScalar(.001); K.j.foreR.add(g); return k => { if (k < 0) { g.removeFromParent(); return; } g.scale.set(Math.max(.001, k), Math.max(.001, k * 1.42), Math.max(.001, k)); };
+}
 export const CUTS = {
   shot: { title: 'A STRAY SHOT', text: 'until a stray cannonball cut the rope' }, bolt: { title: 'AN ACT OF GOD', text: 'until lightning cut the rope' }, parrot: { title: 'PRETTY POLLY', text: 'until a parrot ate through the rope' },
-  anne: { title: 'A LADY\'S AIM', text: 'until Bloody Anne\'s dagger cut the rope' }, kraken: { title: 'THE DEEP WANTS HIM FIRST', text: 'until the Kraken snapped the rope' }
+  anne: { title: 'A LADY\'S AIM', text: 'until Anne Bonny\'s dagger cut the rope' }, kraken: { title: 'THE DEEP WANTS HIM FIRST', text: 'until the Kraken snapped the rope' }
 };
 let BIRD, WING;
 function parrot() {
@@ -70,7 +78,7 @@ function parrot() {
   const g = new THREE.Group(), b = inst(BIRD), W2 = [1, -1].map(s => { const h = new THREE.Group(), w = inst(WING); if (s < 0) w.rotation.z = PI; h.position.set(s * .07, .05, 0); h.add(w); g.add(h); return h; }); g.add(b); g.scale.setScalar(1.45);
   return { g, body: b, flap(a) { W2[0].rotation.set(0, 0, a); W2[1].rotation.set(0, 0, -a); }, fold() { W2[0].rotation.set(0, 1.35, -.9); W2[1].rotation.set(0, -1.35, .9); } };
 }
-const tube = (pts, r = .03) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, r, 8);
+const tube = (pts, r = .03) => laid(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, r, 10));
 
 /** Mixed into Endings: a Navy win. The pirate king hangs over the sea, for a while, and the ensign goes up. */
 export const Hanging = {
@@ -84,7 +92,7 @@ export const Hanging = {
     P.forEach((p, i) => { p.busy = true; p.mark.visible = false; const n = Math.min(8, P.length), r = Math.floor(i / 8); p.pos.set((i % 8 - (n - 1) / 2) * 1.6 + .8, 0, 2.6 + r * 1.9); p.root.rotation.y = Math.atan2(GX - p.pos.x, GZ - p.pos.z); if (!p.bast) this.kneel(p); for (const w of ['wR', 'wL']) p.j[w].visible = false; });
   },
   /** Rope from the beam to the noose: hangs in a loop while slack, straight once it bites. */
-  drawRope(Kg) { const G = this.gal, a = V3(GX, BEAM - .08, GZ), b = Kg.j.upper.localToWorld(V3(-.1, .76, -.03)), s = Math.max(0, G.len - a.distanceTo(b)), m = Math.sqrt(s) * .62, c = new THREE.CatmullRomCurve3([a, a.clone().lerp(b, .35).add(V3(-m * .45, -s * .1, 0)), a.clone().lerp(b, .75).add(V3(-m, -s * .42, .05)), b]); G.rope.geometry.dispose(); G.rope.geometry = new THREE.TubeGeometry(c, 26, .03, 8); },
+  drawRope(Kg) { const G = this.gal, a = V3(GX, BEAM - .08, GZ), b = Kg.j.upper.localToWorld(V3(-.1, .76, -.03)), s = Math.max(0, G.len - a.distanceTo(b)), m = Math.sqrt(s) * .62, c = new THREE.CatmullRomCurve3([a, a.clone().lerp(b, .35).add(V3(-m * .45, -s * .1, 0)), a.clone().lerp(b, .75).add(V3(-m, -s * .42, .05)), b]); G.rope.geometry.dispose(); G.rope.geometry = laid(new THREE.TubeGeometry(c, 30, .034, 10)); },
   updateNavy(dt, t) {
     const G = this.gal; if (this.cheer != null) this.cheer += dt; const x = this.cheer ?? -1, up = [.45, 1.75, 3.05].reduce((m, a) => Math.max(m, step(x, a, a + .16) * (1 - step(x, a + .6, a + .85))), 0);
     if (this.joy && !this.fete) for (const c of [...this.crew, { p: this.adm, adm: 1, rest: this.adm && this.adm.rest }]) { const p = c.p, r = c.rest, q = p && p.pose; if (!p || p.bast || p.dead) continue; q.ik = up > .02 ? 0 : r.ik; q.armR = r.armR.map((v, i) => lerp(v, [-2.85, 0, -.16][i], up)); q.foreR = r.foreR.map((v, i) => lerp(v, [-.12, 0, 0][i], up)); q.wR = r.wR.map((v, i) => lerp(v, [0, 1, .12][i], up)); q.head = [-.16 * up, 0, 0]; q.upper = r.upper.map((v, i) => v - (i ? 0 : .05 * up)); p.apply(); }
@@ -103,7 +111,7 @@ export const Hanging = {
     w.ambient(false); w.hoist('b'); w.raise(0); w.spotlight(V3(GX - 1, 1, GZ + 1)); d.VP.set(GX, 0, GZ); d.A = this.guard; this.rope(Kg); this.gal.bonds = Kg.j.upper.children.at(-1); const hgt = x => step(x, 1.95 + OX, .1 + OX) * FLOOR; if (adm) { adm.resetPose(); adm.pos.set(1.9 + OX, 0, GZ + 2.15); adm.face(V3(-3.5, 0, -2.15)); }
     const walk = (P, a, b, t) => { const n = Math.max(1, Math.round(Math.abs(b - a) / .6)); let ls = 0; return tw(t, (k, r) => { const x = lerp(a, b, k); P.pos.set(x, hgt(x), GZ); P.walk(r * n * PI, .36, 0); const s = Math.floor(r * n); if (s !== ls) { ls = s; sfx('step', { v: .6 }); } }, ease.lin); };
     Kg.pos.set(4.6 + OX, 0, GZ); Kg.face(V3(-1, 0, 0)); this.guard.pos.set(6 + OX, 0, GZ); this.guard.face(V3(-1, 0, 0)); sfx('drumroll', { v: .8, dur: 4.6 }); S([5.6 + OX, 4.4, 4.2], [.6 + OX, 1.2, GZ], 50); S([3.4 + OX, 3.5, 3.0], [-.9 + OX, 2.1, GZ], 46, 4.4, ease.io); walk(this.guard, 6 + OX, 2.6 + OX, 3.9); await walk(Kg, 4.6 + OX, GX, 4.3); await d.pose(Kg, { thR: [0, 0, -.05], thL: [0, 0, .05], shR: [0, 0, 0], shL: [0, 0, 0], hip: [0, 0, 0], upper: [0, 0, 0] }, .15); const y0 = Kg.root.rotation.y; tw(.5, k => Kg.root.rotation.y = lerp(y0, y0 + PI / 2, k)); await wait(.55); // turned to face the crowd
-    const noose = new Part().add(tor(.115, .024, PI * 2, 32), 0xb89a62, 'm', [0, .665, .005], [PI / 2 - .12, .12, 0], [1, .95, 1]); for (let i = 0; i < 5; i++) noose.add(tor(.03, .015, PI * 2, 16), 0xb89a62, 'm', [-.11, .67 + i * .024, -.03], [PI / 2, 0, 0]); Kg.j.upper.add(this.gal.noose = inst(noose.tpl())); this.gal.len = BEAM - .08 - Kg.j.upper.localToWorld(V3(-.1, .76, -.03)).y + DROP; this.drawRope(Kg); sfx('creak', { v: .7 });
+    const noose = new Part().add(coil(.115, .026), 0xc8aa6e, 'm', [0, .665, .005], [PI / 2 - .12, .12, 0], [1, .95, 1]); for (let i = 0; i < 5; i++) noose.add(coil(.03, .017), 0xc8aa6e, 'm', [-.11, .67 + i * .024, -.03], [PI / 2, 0, 0]); Kg.j.upper.add(this.gal.noose = inst(noose.tpl())); this.gal.len = BEAM - .08 - Kg.j.upper.localToWorld(V3(-.1, .76, -.03)).y + DROP; this.drawRope(Kg); sfx('creak', { v: .7 });
     // 3. Sentence, and last words.
     if (adm) { d.A = adm; d.pose(adm, { head: [-.2, 0, 0] }, .3); S([-.1 + OX, 1.75, GZ + 3.5], [1.9 + OX, 1.95, GZ + 2.15], 36); S([.15 + OX, 1.85, GZ + 3.35], [1.9 + OX, 2.0, GZ + 2.15], 31, 3.6, ease.lin); } say('g_hang'); await wait(4.1);
     S([GX + .75, FLOOR + 1.75, GZ + 2.5], [GX, FLOOR + 2.0, GZ], 36); S([GX + .5, FLOOR + 1.85, GZ + 2.0], [GX, FLOOR + 2.03, GZ], 31, 3.4, ease.lin); say('c_last'); d.pose(Kg, { head: [-.16, .12, 0], upper: [-.06, 0, 0] }, .5); await wait(3.5);
@@ -115,7 +123,7 @@ export const Hanging = {
     const id = this.fate(), c = { d, w, v, Kg, adm, g, sfx, say, S, tw, wait, G: this.gal, at: k => this.ropeAt(k) }; d.ui.killcam(true, CUTS[id].title, null, 'The rope has other ideas'); try { await this['cut_' + id](c); } catch (e) { console.error('rope cut failed', id, e); } this.sever(Kg); await this.plunge(c, id); this.gal.fate = id;
     // 5. God save the King.
     d.ui.killcam(true, 'RULE, BRITANNIA', null, 'The Navy wins, short one pirate'); S([3.6, 2.7, -5.2], [1.3, 5.1, -11.75], 44); S([3.0, 3.3, -6.2], [1.4, 5.2, -11.75], 40, 2.4, ease.lin); tw(2.2, k => w.raise(k), ease.io); sfx('fanfare', { v: 1 }); await wait(2.4); w.raise(1); this.joy = 1; if (adm) adm.resetPose(); d.A = adm; S([-.9 + OX, 2.3, GZ + 6.6], [4.2 + OX, 1.5, GZ + .9], 50); S([.3 + OX, 2.2, GZ + 6.2], [4.6 + OX, 1.6, GZ + .9], 46, 4.2, ease.io); say('g_cheers'); await wait(2.05); this.cheer = 0; for (let i = 0; i < 3; i++) sfx('cheer', { v: .8, d: .45 + i * 1.3 }); await wait(4.1); this.show = { t: 0, n: 0, navy: 1 };
-    this.party('b', adm); await this.feteShots(S, wait);
+    d.audio.victory(true, 'b'); this.party('b', adm); await this.feteShots(S, wait);
     d.ui.killcam(false); C0.position.copy(d.drift(cam.p, cam.l)); C0.fov = 46; C0.updateProjectionMatrix(); d.controls.target.copy(cam.l); d.active = false; d.skipping = false; d.V = d.A = null; d.stop = d.slowT = 0; d.tempo = 1; for (const p of [...this.moved, ...this.extras]) p.root.visible = !p.stash; Kg.dead = true; this.last = { id: 'gallows', ok: true };
   },
   fate() { if (CUTS[this.forceCut]) return this.forceCut; let b = []; try { b = JSON.parse(localStorage.getItem('bb-rope')) || []; } catch { /* first time */ } const anne = this.d.pieces().some(p => p.key === 'wq' && !p.dead), ids = Object.keys(CUTS).filter(x => x !== 'anne' || anne); b = b.filter(x => ids.includes(x)); const left = ids.filter(x => !b.includes(x)), id = pick(left.length ? left : ids.filter(x => x !== b.at(-1))); try { localStorage.setItem('bb-rope', JSON.stringify(left.length ? [...b, id] : [id])); } catch { /* private mode */ } return id; },
@@ -135,9 +143,31 @@ export const Hanging = {
     await tw(.35, k => Kg.pos.set(X, lerp(float - 1.6, float + .2, k), ZZ), ease.out); S([X - 1.0, WATER_Y + 1.0, ZZ + 3.1], [X, WATER_Y + .5, ZZ], 35, 3.6, ease.lin); say('c_free' + (1 + Math.floor(Math.random() * 3)));
     const bob = (t, fn) => tw(t, (k, r) => { const q = r * t; Kg.pos.y = float + .1 * Math.sin(q * 2.6) + .2 * (1 - Math.min(1, q * 2)) * (t > 3 ? 1 : 0); Kg.root.rotation.z = .05 * Math.sin(q * 1.9); fn(q, r); Kg.apply(); if (!d.skipping && Math.random() < .1) v.puff(V3(Kg.pos.x + pick([-1, 1]) * rand(.35, .7), WATER_Y + .04, Kg.pos.z + rand(-.4, .1)), 1, { size: .2, sp: .15, rise: .05, col: [.6, .7, .72], a: .35, life: .9 }); }, ease.lin);
     await bob(4.5, q => { Kg.pose.armR = [-2.7, 0, -.35 + .35 * Math.sin(q * 7)]; Kg.pose.head = [-.22 + .07 * Math.sin(q * 6), .1 * Math.sin(q * 2), 0]; });
-    // Off he swims, while the Admiral looks for somebody to blame.
-    const y0 = Kg.root.rotation.y; let n = 0; const swim = bob(3.4, (q, r) => { Kg.root.rotation.y = lerp(y0, -PI * .62, Math.min(1, q * 2)); Kg.pose.body = [.55 * Math.min(1, q * 2), 0, 0]; Kg.pose.armR = [-q * 7, 0, -.15]; Kg.pose.armL = [-q * 7 - PI, 0, .15]; Kg.pos.x = X - 6 * r * r; Kg.pos.z = ZZ - 2 * r * r; if (q > n) { n += .42; if (!d.skipping) { v.splash(V3(Kg.pos.x - .4, 0, Kg.pos.z), .55, 0); sfx('splash', { v: .3 }); } } });
-    S([X + 2.4, WATER_Y + 1.5, ZZ + 3.6], [X - 2.2, WATER_Y + .3, ZZ - .8], 44); await wait(1.7); if (adm) { d.A = adm; d.pose(adm, { ik: 0, armR: [-1.5, .2, -.3], foreR: [-.2, 0, 0], head: [.1, .3, 0], upper: [.15, .2, 0] }, .3); S([-.2 + OX, 1.9, GZ + 3.7], [1.9 + OX, 1.95, GZ + 2.15], 36); S([.1 + OX, 1.95, GZ + 3.5], [1.9 + OX, 2.0, GZ + 2.15], 30, 2.6, ease.lin); say('g_rope'); } await wait(2.7); await swim; Kg.root.visible = false;
+    // Off he swims: a proper crawl, then a look at who is shouting, then the rest of the way on his back.
+    const y0 = Kg.root.rotation.y, yaw = -PI * .62, fx = Math.sin(yaw), fz = Math.cos(yaw), wake = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 4.4).rotateX(-PI / 2).translate(0, 0, -1.3), new THREE.MeshBasicMaterial({ map: foam(), transparent: true, opacity: 0, depthWrite: false })); wake.renderOrder = 2; d.scene.add(wake); this.gal.swim = { strokes: 0, prone: 0 }; const fins = d.world.sharks, clear = on => { for (const f of fins) f.r.visible = on; }; clear(false);
+    // Everything hangs off the head: where it is, and how far the body has tipped (0 upright, + on his front, - on his back).
+    const lie = (hx, hz, up, tip, roll) => { const r = Kg.root.rotation; r.set(tip, r.y, 0, 'YXZ'); const a = Math.sin(tip) * hy; Kg.pos.set(hx - Math.sin(r.y) * a, WATER_Y + up - Math.cos(tip) * hy, hz - Math.cos(r.y) * a); Kg.pose.body = [0, roll, 0]; Kg.pose.ik = 0; };
+    const foot = s => Kg.j['sh' + s].localToWorld(V3(0, -.35, 0)), hand = s => Kg.j['fore' + s].localToWorld(V3(0, -.34, 0)), legs = (q, w, n) => { const a = Math.sin(q * w) * n, b = -a; Kg.pose.thR = [a - .04, 0, -.05]; Kg.pose.thL = [b - .04, 0, .05]; Kg.pose.shR = [.16 + Math.max(0, -Math.cos(q * w)) * n * 1.5, 0, 0]; Kg.pose.shL = [.16 + Math.max(0, Math.cos(q * w)) * n * 1.5, 0, 0]; };
+    /** One arm of the crawl. c runs 0..1: out past the hip, over the top with a high elbow, in ahead, and a long pull underneath. */
+    const arm = c => { const over = c < .42, u = over ? c / .42 : (c - .42) / .58, a = over ? PI * ease.io(u) : PI + PI * (u < .22 ? u * .35 : lerp(.077, 1, (u - .22) / .78)), lift = over ? Math.sin(u * PI) : 0; return [a, lift, over ? -1.25 * Math.sin(u * PI) ** .8 * (1 - u * .35) : -.75 * Math.sin(u * PI)]; };
+    let hx = X, hz = ZZ, last = [0, .5], kick = 0; const W = 1.12, LEN = 4.3;
+    const swim = tw(LEN, (k, r) => {
+      const q = r * LEN, t = ease.io(clamp(q / .75)), dt = Math.max(0, q - (this.gal.swim.q || 0)), c = Math.max(0, q - .35) * W, roll = .5 * Math.sin(c * PI * 2) * t; this.gal.swim.q = q; this.gal.swim.prone = Math.max(this.gal.swim.prone, t * 1.38);
+      const sp = (1.55 + .5 * Math.sin(c * PI * 4 + .6)) * t; hx += fx * sp * dt; hz += fz * sp * dt; Kg.root.rotation.y = lerp(y0, yaw, ease.io(clamp(q / .6)));
+      lie(hx, hz, .3 - .17 * t - .34 * Math.sin(clamp((q - .15) / .8) * PI) + .035 * Math.sin(c * PI * 4) * t, 1.38 * t, roll);
+      for (const [n, s, o] of [['R', 1, 0], ['L', -1, .5]]) { const f = (c + o) % 1, [a, lift, el] = arm(f); Kg.pose['arm' + n] = [lerp(-2.7 * (n === 'R' ? 1 : .4), a > PI * 1.2 ? a - PI * 2 : a, t), 0, -s * (.1 + .5 * lift)]; if (t === 1) Kg.pose['arm' + n][0] = a; Kg.pose['fore' + n] = [el * t, 0, 0]; }
+      const breath = Math.max(0, Math.sin(c * PI)) ** 4; Kg.pose.head = [-.72 * t, (-roll * .8 - .75 * breath) * t, 0]; Kg.pose.upper = [-.12 * t, 0, 0]; legs(q, 15, .3 * t); Kg.apply();
+      wake.position.set(hx - fx * .35, WATER_Y + .07, hz - fz * .35); wake.rotation.y = Kg.root.rotation.y; wake.material.opacity = .62 * t; wake.scale.x = 1 + .05 * Math.sin(q * 9);
+      if (d.skipping) return; Kg.root.updateWorldMatrix(true, true);
+      for (const [i, n, o] of [[0, 'R', 0], [1, 'L', .5]]) { const f = (c + o) % 1; if (last[i] < .42 && f >= .42 && t > .6) { this.gal.swim.strokes++; const h = hand(n); v.splash(V3(h.x, 0, h.z), .42, 0); sfx('splash', { v: .34 }); } last[i] = f; if (f > .06 && f < .36 && Math.random() < .45) v.puff(hand(n), 1, { size: .06, sp: .25, rise: -1.6, col: [.75, .86, .9], a: .7, life: .4 }); }
+      kick += dt; if (t > .8 && kick > .17) { kick = 0; const h = foot(Math.sin(q * 15) > 0 ? 'L' : 'R'); v.splash(V3(h.x, 0, h.z), rand(.2, .34), 0); }
+    }, ease.lin);
+    const at = (s, side, up) => [X + fx * s - fz * side, WATER_Y + up, ZZ + fz * s + fx * side]; S(at(1.6, -3.5, .62), at(.2, 0, .12), 38); S(at(6.6, -2.9, .5), at(5.5, 0, .1), 34, LEN, ease.lin); await wait(2.5); S(at(6.3, -1.7, .5), at(3.5, 0, .2), 40); S(at(9.0, -1.7, .5), at(6.3, 0, .2), 40, 1.8, ease.lin); await swim; wake.material.opacity = 0;
+    if (adm) { d.A = adm; d.pose(adm, { ik: 0, armR: [-1.5, .2, -.3], foreR: [-.2, 0, 0], head: [.1, .3, 0], upper: [.15, .2, 0] }, .3); S([-.2 + OX, 1.9, GZ + 3.7], [1.9 + OX, 1.95, GZ + 2.15], 36); S([.1 + OX, 1.95, GZ + 3.5], [1.9 + OX, 2.0, GZ + 2.15], 30, 2.6, ease.lin); say('g_rope'); } await wait(2.7);
+    // Not a care in the world: on his back, one hand behind his head, paddling himself home with his boots, and a parting salute for the Royal Navy.
+    const bx = hx, bz = hz, T2 = 4.6, bird = salute(Kg); Kg.root.rotation.y = yaw + PI; const back = (b, side, up) => [bx + fx * b - fz * side, WATER_Y + up, bz + fz * b + fx * side]; S(back(-3.5, -1.9, 1.25), back(-.5, 0, .2), 40); S(back(-3.3, -2.0, 1.5), back(.3, 0, .35), 40, 1.5, ease.lin); const pal = fins[0]; pal.state = 'escort'; pal.r.visible = true; /* company, keeping a respectful distance */ wake.rotation.y = yaw; kick = 0; let lq = 0, shown = 0;
+    await tw(T2, (k, r) => { const q = r * T2, dt = q - lq, e = lerp(-3.2, 4.2, r); pal.r.position.set(bx + fx * e - fz * 1.9, WATER_Y - .62 + .06 * Math.sin(q * 2), bz + fz * e + fx * 1.9); pal.r.rotation.set(0, yaw, 0); const u = clamp((q - 1.35) / .34), wave = u * u * (3 - 2 * u), jab = wave * Math.max(0, Math.sin((q - 1.7) * 7.5)) * clamp((3.4 - q) / .4); lq = q; bird(clamp((q - 1.5) / .2)); if (q > 1.5 && !shown) { shown = 1; S(back(-.45, .6, 1.12), back(1.3, -.22, .38), 42); S(back(1.65, .5, 1.1), back(3.2, -.22, .4), 40, 3.0, ease.lin); sfx('swing', { v: .25 }); } lie(bx + fx * .62 * q, bz + fz * .62 * q, .2 + .05 * Math.sin(q * 2.4), -1.3, .1 * Math.sin(q * 1.7)); Kg.pose.armL = [-2.75, 0, .62]; Kg.pose.foreL = [-2.1, 0, 0]; Kg.pose.armR = [lerp(-2.75, -1.95 - .12 * jab, wave), 0, lerp(-.62, -.3, wave)]; Kg.pose.foreR = [lerp(-2.1, -.12 - .3 * jab, wave), lerp(0, -1.65, wave), 0]; Kg.pose.head = [.62, lerp(.18 * Math.sin(q * 1.2), .12, wave), 0]; Kg.pose.upper = [.1, 0, 0]; legs(q, 9, .34); Kg.apply(); wake.position.set(bx + fx * .62 * q, WATER_Y + .06, bz + fz * .62 * q); wake.material.opacity = .3;  if (d.skipping) return; kick += dt; if (kick > .34) { kick = 0; Kg.root.updateWorldMatrix(true, true); const h = foot(Math.sin(q * 9) > 0 ? 'L' : 'R'); v.splash(V3(h.x, 0, h.z), rand(.35, .55), 0); sfx('splash', { v: .2 }); } }, ease.lin);
+    bird(-1); pal.state = 'patrol'; clear(true); d.scene.remove(wake); wake.geometry.dispose(); wake.material.dispose(); Kg.root.visible = false;
   },
   async cut_shot({ g, v, d, S, sfx, tw, wait, at }) {
     const b = new THREE.Mesh(sph(.2, 20, 14), new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: .5, metalness: .6 })); b.castShadow = true; b.visible = false; g.add(b); S([GX + 1.5, 3.1, GZ + 6.2], [GX, 3.3, GZ - .4], 48); sfx('cannon', { v: .6 }); await wait(.55); sfx('whoosh', { v: 1 }); const p = at(.45), a = V3(GX - 11, 6.4, GZ + 9), e = V3(GX + 8, 1.2, GZ - 9); b.visible = true; let k0 = 0;

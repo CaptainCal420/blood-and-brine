@@ -50,7 +50,7 @@ assert.equal(new Chest(g).data.streak,1);
 assert.ok(!c.data.earned.includes('streak'));
 assert.ok(c.wear('hat','pot'));
 assert.equal(new Chest(g).data.worn.hat,'pot');
-const T = await import('three'), { materials } = await import('../src/models.js?v=6');
+const T = await import('three'), { materials } = await import('../src/models.js?v=7');
 globalThis.document={createElement:()=>({getContext:()=>({
   createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}
 })})};

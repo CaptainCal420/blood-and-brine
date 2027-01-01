@@ -1,6 +1,6 @@
 // Battle damage: everybody who kills comes away from it bloodier, and keeps it until the end of the game.
 import * as THREE from 'three';
-import { materials, Part, inst, cyl } from './models.js?v=6';
+import { materials, Part, inst, cyl } from './models.js?v=7';
 const LEVELS = 5, M = [];
 /** How far gone somebody is after n kills. A pawn shows it sooner: fewer of them live to tell of it. */
 export const levelOf = (n, type) => Math.max(0, Math.min(LEVELS, Math.round(type === 'p' ? n * 1.25 : n)));
