@@ -3,6 +3,10 @@
 
 <head>
   <meta charset="utf-8">
+  <script>
+    // Phones and tablets play the frozen build in mobile/; computers play the one that keeps growing. Invites (#join=...) carry over. ?full or ?mobile overrides.
+    (() => { const q = location.search, phone = /[?&]mobile\b/.test(q) || !/[?&]full\b/.test(q) && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || matchMedia('(hover: none) and (pointer: coarse)').matches), here = /\/mobile\/(index\.html)?$/.test(location.pathname); if (phone !== here) location.replace((here ? '../' : 'mobile/') + q + location.hash); })();
+  </script>
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Blood & Brine: Calico's Reckoning</title>
   <link rel="icon"

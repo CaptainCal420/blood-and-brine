@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <script>
+    // Phones and tablets play the frozen build in mobile/; computers play the one that keeps growing. Invites (#join=...) carry over. ?full or ?mobile overrides.
+    (() => { const q = location.search, phone = /[?&]mobile\b/.test(q) || !/[?&]full\b/.test(q) && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || matchMedia('(hover: none) and (pointer: coarse)').matches), here = /\/mobile\/(index\.html)?$/.test(location.pathname); if (phone !== here) location.replace((here ? '../' : 'mobile/') + q + location.hash); })();
+  </script>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Blood & Brine: Calico's Reckoning</title>
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23500a10'/><text x='16' y='25' font-size='24' text-anchor='middle' fill='%23e0a83a'>&#9818;</text></svg>">
+  <link rel="stylesheet" href="style.css?v=19">
+  <script
+    type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","chess.js":"./vendor/chess.js"}}</script>
+</head>
+
+<body>
+  <canvas id="view" aria-label="3D chess board"></canvas>
+  <div id="board2d-wrap" data-theme="classic" hidden>
+    <div id="board2d" role="grid" aria-label="2D chess board"></div>
+  </div>
+  <div id="bars" aria-hidden="true"><i></i><i></i></div>
+  <div id="hitflash" aria-hidden="true"></div>
+  <div id="killtitle" aria-live="polite"><b></b><span></span></div>
+  <button id="skip" hidden>Skip <kbd>Space</kbd></button>
+
+  <header id="banner"><span class="flag"></span>
+    <div><strong id="turn"></strong><small id="status"></small></div>
+  </header>
+
+  <aside id="left" class="panel">
+    <h2>Butcher's Bill</h2>
+    <div class="side w">
+      <div class="row"><b>Crimson Tide</b><em id="mw">0</em></div>
+      <div class="trophies" id="tw"></div>
+    </div>
+    <div class="side b">
+      <div class="row"><b>Royal Navy</b><em id="mb">0</em></div>
+      <div class="trophies" id="tb"></div>
+    </div>
+    <ol id="log"></ol>
+  </aside>
+
+  <aside id="right" class="panel">
+    <h2>Ship's Log</h2>
+    <div id="moves" tabindex="0" aria-label="Move list"></div>
+    <form id="order"><input id="san" autocomplete="off" spellcheck="false" placeholder="Type a move, e.g. Nf3"
+        aria-label="Type a move"><button>Send</button></form>
+  </aside>
+
+  <nav id="bar" class="panel">
+    <button id="new">New game</button><button id="undo">Undo</button><button id="pgn">Copy PGN</button><button
+      id="flip">Flip</button>
+    <span class="sep"></span>
+    <label>Board <select id="deck">
+        <option value="p">Pirate 3D</option>
+        <option value="n">Navy 3D</option>
+        <option value="c_classic">Plain — Classic</option>
+        <option value="c_pirate">Plain — Pirate</option>
+        <option value="c_navy">Plain — Navy</option>
+      </select></label>
+    <label>Pieces <select id="marks">
+        <option value="head">3D + Badges</option>
+        <option value="base">3D + Stands</option>
+        <option value="off">3D Only</option>
+        <option value="classic">Classic 2D</option>
+      </select></label>
+    <label>Gore <select id="gore">
+        <option value="brutal">Brutal</option>
+        <option value="standard">Standard</option>
+      </select></label>
+    <label>Kill-cam <select id="kc">
+        <option value="cinematic">Cinematic</option>
+        <option value="fast">Fast gore</option>
+        <option value="skip">Skip</option>
+      </select></label>
+    <label>AI <select id="lvl">
+        <option value="0">Powder Monkey</option>
+        <option value="1">Deckhand</option>
+        <option value="2" selected>Boatswain</option>
+        <option value="3">Captain</option>
+        <option value="4">Kraken</option>
+        <option value="5">Captain Calico (Adapts)</option>
+      </select></label>
+    <span class="sep"></span>
+    <button id="more" aria-expanded="false" aria-controls="drawer">Sound &amp; view</button><button id="hide"
+      title="Hide everything but the board (H)">Hide display</button>
+  </nav>
+  <button id="home" title="Back to the default camera (C)">Reset camera</button>
+  <div id="props" role="status"></div>
+  <button id="show" title="Show the display (H)">Show display</button>
+  <section id="drawer" class="panel" hidden>
+    <h2>Sound</h2>
+    <label>Master <input type="range" id="v-master" min="0" max="1" step=".01"></label>
+    <label>Music <input type="range" id="v-music" min="0" max="1" step=".01"></label>
+    <label>Weapons &amp; gore <input type="range" id="v-sfx" min="0" max="1" step=".01"></label>
+    <label>Voices <input type="range" id="v-voice" min="0" max="1" step=".01"></label>
+    <label>Your friend <input type="range" id="v-chat" min="0" max="1" step=".01" value="1"></label>
+    <label>Score <select id="score">
+        <option value="orchestra">Orchestra</option>
+        <option value="synth">Synth anthem</option>
+        <option value="custom">Your own tracks</option>
+      </select></label>
+    <div id="stems" hidden>
+      <label>Standoff <input type="file" accept="audio/*" data-stem="0"></label>
+      <label>Slaughter <input type="file" accept="audio/*" data-stem="1"></label>
+      <label>Kraken <input type="file" accept="audio/*" data-stem="2"></label>
+    </div>
+    <h2>View</h2>
+    <label>Quality <select id="quality">
+        <option value="high">High</option>
+        <option value="low">Low</option>
+      </select></label>
+    <h2>Camera</h2>
+    <p class="hint">Scroll or pinch to zoom in on whatever you point at. Drag to turn, right-drag or arrow keys to move.
+      Press C to reset.</p>
+  </section>
+
+  <aside id="call" class="panel" aria-label="Online match" hidden>
+    <p id="callstate" aria-live="polite"></p>
+    <div id="faces"><video id="farcam" playsinline autoplay></video><img id="farimg" alt="" hidden><span
+        id="nocam">Camera is off</span><video id="selfcam" playsinline autoplay muted hidden></video></div>
+    <div class="pair"><button data-av="cam">Camera off</button><button data-av="mic">Mic off</button></div>
+    <div class="pair"><button id="resign">Resign</button><button id="draw">Offer draw</button><button
+        id="quit">Leave</button></div>
+    <div id="ask" hidden><span id="asktext"></span>
+      <div class="pair"><button id="askyes">Accept</button><button id="askno">Decline</button></div>
+    </div>
+  </aside>
+
+  <div id="lobby" class="modal" hidden>
+    <div class="card">
+      <h2>Play a friend online</h2>
+      <div data-stage="pick">
+        <fieldset id="sidepick">
+          <legend>Your side</legend>
+          <label><input type="radio" name="side" value="w" checked><span><b>Pirates</b>Move first.</span></label>
+          <label><input type="radio" name="side" value="b"><span><b>Royal Navy</b>Move second.</span></label>
+          <label class="both"><input type="radio" name="side" value="?"><span><b>Toss a coin</b></span></label>
+        </fieldset>
+        <div class="btns"><button id="mkroom" class="go">Create invite link</button></div>
+        <p class="or">or join with a friend's code</p>
+        <form id="joinform"><input id="joincode" autocomplete="off" spellcheck="false" placeholder="Code or link"
+            aria-label="Friend's code or link"><button>Join</button></form>
+      </div>
+      <div data-stage="wait">
+        <p>Send this link to your friend. The battle starts when they open it.</p>
+        <div id="inviterow"><input id="invite" readonly aria-label="Invite link"><button id="copyinv">Copy link</button>
+        </div>
+        <p class="or">Or tell them the code <b id="invcode"></b></p>
+        <p id="localnote" class="warn">You are running the game from your own computer, so this link only works in
+          another window here.</p>
+      </div>
+      <p id="lobbymsg" aria-live="polite"></p>
+      <div data-stage="wait board">
+        <div class="btns"><button data-av="cam">Camera off</button><button data-av="mic">Mic off</button></div>
+        <p id="lobbyav"></p>
+      </div>
+      <p><button class="lobbyback">Back</button></p>
+    </div>
+  </div>
+
+  <div id="promo" class="modal" hidden>
+    <div class="card">
+      <h2>Choose a promotion</h2>
+      <div id="promos"></div>
+    </div>
+  </div>
+
+  <div id="over" class="modal" hidden>
+    <div class="card">
+      <h1 id="otitle"></h1>
+      <p id="otext"></p>
+      <div class="btns"><button id="again" class="go">Fight again</button><button id="look">Survey the carnage</button>
+        <button id="rv-review" hidden></button>
+      </div>
+      <p id="rv-score"></p>
+    </div>
+  </div>
+
+  <aside id="rv" class="panel" aria-label="Captain Calico" hidden>
+    <img src="assets/calico.jpg" alt="Captain Calico">
+    <div id="rv-skill" class="rv-skill">Matching your skill…</div>
+    <div id="rv-left"></div>
+    <p id="rv-text" aria-live="polite"></p>
+    <div id="rv-offer" hidden><span id="rv-why"></span>
+      <div class="pair"><button id="rv-back">Take it back</button><button id="rv-on">Play on</button></div>
+    </div>
+    <div class="pair play"><button id="rv-hint">Hint</button><button id="rv-undo" title="Take your last move back (U)">↶ Take back</button><button id="rv-redo" title="Step forward again (Y)">Forward ↷</button><label><input type="checkbox" id="rv-coach" checked>
+        Coach me</label><label><input type="checkbox" id="rv-voice" checked> Voice</label></div>
+    <div class="pair walk"><button id="rv-prev">Back</button><span id="rv-count"></span><button
+        id="rv-next">Next</button><button id="rv-done">Done</button></div>
+  </aside>
+
+  <div id="start" class="modal">
+    <div class="card wide">
+      <h1>Blood <i>&amp;</i> Brine</h1>
+      <p class="sub">Calico's Reckoning</p>
+      <fieldset id="rivalpick">
+        <legend>Captain Calico</legend>
+        <label><input type="radio" name="mode" value="study" checked><span><img src="assets/calico.jpg" alt=""><b>Study with Calico</b>He talks you through every move. Slip up, see the better one, rewind as often as you like.</span></label>
+        <label><input type="radio" name="mode" value="three"><span><img src="assets/calico.jpg" alt=""><b>Fight Calico</b>A real match that counts. Three take-backs, then you live with it.</span></label>
+      </fieldset>
+      <p id="rivalnote"></p>
+      <details id="ways">
+        <summary>More options: your side, the board, play a friend</summary>
+        <h2>Your side against Calico</h2>
+        <fieldset>
+          <legend>Your side</legend>
+          <label><input type="radio" name="side" value="w" checked><span><b>Pirates</b>You move first.</span></label>
+          <label><input type="radio" name="side" value="b"><span><b>Royal Navy</b>He moves first.</span></label>
+        </fieldset>
+      <h2>Board</h2>
+      <fieldset id="deckpick">
+        <legend>Board</legend>
+        <label><input type="radio" name="deck" value="p" checked><span><b>Pirate 3D</b>Storm, ghost sharks, rats and
+            black sails.</span></label>
+        <label><input type="radio" name="deck" value="n"><span><b>Navy 3D</b>Clear dawn, dolphins, gulls and gun
+            drill.</span></label>
+        <div class="plain-row">
+          <label><input type="radio" name="deck" value="c_classic"><span><i class="sw sw-classic"></i><b>Plain ·
+                Classic</b>Clean Chess.com green &amp; cream.</span></label>
+          <label><input type="radio" name="deck" value="c_pirate"><span><i class="sw sw-pirate"></i><b>Plain ·
+                Pirate</b>Clean crimson &amp; parchment.</span></label>
+          <label><input type="radio" name="deck" value="c_navy"><span><i class="sw sw-navy"></i><b>Plain · Navy</b>Clean
+              Royal Navy &amp; ivory.</span></label>
+        </div>
+      </fieldset>
+      <h2>Other ways to play</h2>
+      <fieldset id="mode">
+        <legend>Other ways to play</legend>
+        <label><input type="radio" name="mode" value="w"><span><b>Pirates against the computer</b> You move
+            first.</span></label>
+        <label><input type="radio" name="mode" value="b"><span><b>Navy against the computer</b> You
+            answer.</span></label>
+        <label><input type="radio" name="mode" value="2"><span><b>Two captains</b>Share one screen.</span></label>
+        <label><input type="radio" name="mode" value="0"><span><b>Watch the slaughter</b>Stockfish plays both
+            sides.</span></label>
+        <label class="both"><input type="radio" name="mode" value="o"><span><b>Play a friend online</b>Send a link and
+            fight face to face, with video chat.</span></label>
+      </fieldset>
+      </details>
+      <div class="btns"><button id="go" class="go" disabled>Loading the guns…</button></div>
+      <p class="warn"><b>Mature 17+</b> Intense violence, blood and gore, dismemberment. Set Gore to Standard to tone it
+        down.</p>
+      <p class="cred"><a href="https://github.com/CaptainCal420/blood-and-brine/blob/main/CREDITS.md" target="_blank"
+          rel="noopener">Credits and licences</a></p>
+    </div>
+  </div>
+  <script type="module" src="src/game.js?v=23"></script>
+</body>
+
+</html>
