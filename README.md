@@ -30,6 +30,12 @@ Third-party software and licences: see [CREDITS.md](CREDITS.md). The bundled Sto
 - `src/rival.js` talks to the voice assistant on port 8421 when it is running.
 - `node tests/rival.mjs <port> <voice file>` tests it against a running service.
 
+## The deck
+
+- **Kept clean** (normal): tentacles reach over the rail and birds swoop in to carry off bodies, limbs and weapons. The bigger the mess, the more of them come.
+- **Bloodbath**: switch it on from the title screen, or under Settings, Deck. Nobody cleans and the blood never dries.
+- After a game you can watch and save the best kills, play your own mistakes as puzzles, and open the treasure chest for what you have won.
+
 ## Playing online
 - Choose **Play a friend online**, create an invite link and send it. Moves, voice and video go directly between the two browsers (WebRTC); the free public PeerJS service only introduces them. Nothing is recorded.
 - Online moves, and small camera pictures for when a direct video line fails, travel through public relays. They are encrypted in the browser with a key made from the invite code, so anyone holding the code can read them and nobody else can. Share it privately.

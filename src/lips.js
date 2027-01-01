@@ -37,6 +37,6 @@ export class Lips {
   speak(P, buf) { if (!P || !buf) return; const was = this.on.get(P); this.on.set(P, { R: read(buf), t0: this.ctx().currentTime, was }); P.spoke = (P.spoke || 0) + 1; }
   stop(P) { for (const q of P ? [P] : [...this.on.keys()]) { q.mouth(0, 0); this.on.delete(q); } }
   tick() {
-    for (const [P, s] of this.on) { const i = Math.floor((this.ctx().currentTime - s.t0 + .03) * HZ); if (i * 2 >= s.R.length || P.gone.has('head')) { P.mouth(0, 0); this.on.delete(P); continue; } const o = s.R[i * 2] || 0; P.mouth(o, s.R[i * 2 + 1] || 0); if (!P.busy) { P.j.head.rotation.x += .05 * o; P.j.head.rotation.z += .03 * Math.sin(i * .09); } }
+    for (const [P, s] of this.on) { const i = Math.floor((this.ctx().currentTime - s.t0 + .03) * HZ); if (i * 2 >= s.R.length || P.gone.has('head')) { P.mouth(0, 0); this.on.delete(P); continue; } const o = s.R[i * 2] || 0; P.mouth(o, s.R[i * 2 + 1] || 0); if (!P.busy) { P.j.head.rotation.x += .035 * o; P.j.head.rotation.z += .02 * Math.sin(i * .09); } }
   }
 }

@@ -9,9 +9,9 @@ export class GameAudio {
     if (this.ctx) { this.ctx.resume(); return this.ready; }
     const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(); const g = v => { const x = c.createGain(); x.gain.value = v; return x; };
     this.master = g(this.vol.master); const comp = c.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .2; this.master.connect(comp).connect(c.destination);
-    this.bus = { music: g(this.vol.music), sfx: g(this.vol.sfx), voice: g(this.vol.voice) }; this.duck = g(1); this.bus.music.connect(this.duck).connect(this.master); this.bus.sfx.connect(this.master); this.bus.voice.connect(this.master);
+    this.bus = { music: g(this.vol.music), sfx: g(this.vol.sfx), voice: g(this.vol.voice) }; this.duck = g(1); this.under = c.createBiquadFilter(); this.under.type = 'lowpass'; this.under.frequency.value = 20000; this.bus.music.connect(this.duck).connect(this.under).connect(this.master); this.bus.sfx.connect(this.master); this.bus.voice.connect(this.master);
     const L = c.sampleRate * 2.4, ir = c.createBuffer(2, L, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3.2); } this.verb = c.createConvolver(); this.verb.buffer = ir; const vg = g(.32); this.verb.connect(vg).connect(this.master);
-    const nb = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; this._ambience(); this.synthG = g(0); this.synthG.connect(this.bus.music); this.layers = [g(1), g(0), g(0)]; this.layers.forEach(l => l.connect(this.synthG)); this._sequencer();
+    const nb = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; this._ambience(); this.scoreG = g(this.war || this.wantWar ? 0 : 1); this.scoreG.connect(this.bus.music); this.synthG = g(0); this.synthG.connect(this.scoreG); this.layers = [g(1), g(0), g(0)]; this.layers.forEach(l => l.connect(this.synthG)); this._sequencer();
     return this.ready = this._load();
   }
   async _load() {
@@ -26,7 +26,7 @@ export class GameAudio {
   _score(force) {
     const c = this.ctx, t = c.currentTime; const src = this.mode === 'synth' ? null : (this.mode === 'custom' ? this.stems[this.stage] || this.stems.find(Boolean) : null) || (this.score && this.score[this.stage]);
     this.synthG.gain.setTargetAtTime(src ? 0 : .8, t, .6); this.layers.forEach((l, i) => l.gain.setTargetAtTime(i <= this.stage ? 1 : 0, t, .8)); this.seqOn = !src;
-    if (this.cur && this.cur.b === src && !force) return; if (this.cur && this.cur.n) { const o = this.cur; o.g.gain.setTargetAtTime(0, t, .7); o.n.stop(t + 4); } this.cur = { b: src }; if (src) { const n = c.createBufferSource(), g = c.createGain(); n.buffer = src; n.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(1, t, .8); n.connect(g).connect(this.bus.music); n.start(); this.cur = { b: src, n, g }; }
+    if (this.cur && this.cur.b === src && !force) return; if (this.cur && this.cur.n) { const o = this.cur; o.g.gain.setTargetAtTime(0, t, .7); o.n.stop(t + 4); } this.cur = { b: src }; if (src) { const n = c.createBufferSource(), g = c.createGain(); n.buffer = src; n.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(1, t, .8); n.connect(g).connect(this.scoreG); n.start(); this.cur = { b: src, n, g }; }
   }
   /** Techno shanty for a pirate win: takes over from the score until the deck is cleared. */
   victory(on) {
@@ -34,6 +34,15 @@ export class GameAudio {
     if (on) { const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = this.buf.shanty; n.loop = true; n.loopStart = 3.64; n.loopEnd = 3.64 + 20 * 240 / 132; /* twenty bars at 132 bpm */ g.gain.value = .9; n.connect(g).connect(this.bus.music); n.start(); this.jig = { n, g }; this.synthG.gain.setTargetAtTime(0, t, .2); if (this.cur && this.cur.g) this.cur.g.gain.setTargetAtTime(0, t, .2); }
     else { this.jig.g.gain.setTargetAtTime(0, t, .3); this.jig.n.stop(t + 2); this.jig = null; if (this.cur && this.cur.g) this.cur.g.gain.setTargetAtTime(1, t, .8); else this.synthG.gain.setTargetAtTime(.8, t, .8); }
   }
+  /** War drums for the title screen, over the top of everything else until a game begins. Sixty-eight seconds and a bit, going round for ever. */
+  async title(on) {
+    this.wantWar = on; const c = this.ctx; if (!c || !!this.war === on) return; if (on) { const b = await (this.warBuf ||= fetch('assets/music/wardrums.mp3').then(r => r.arrayBuffer()).then(b => c.decodeAudioData(b)).catch(() => null)); if (!b || !this.wantWar || this.war) return; const n = c.createBufferSource(), g = c.createGain(), t = c.currentTime; n.buffer = b; n.loop = true; n.loopStart = .5; n.loopEnd = .5 + 24 * 4 * 60 / 84; g.gain.value = 0; g.gain.setTargetAtTime(1, t, .5); n.connect(g).connect(this.bus.music); n.start(t, .5); this.war = { n, g, t }; this.scoreG.gain.setTargetAtTime(0, t, .25); return; }
+    const t = c.currentTime, w = this.war; this.war = null; w.g.gain.setTargetAtTime(0, t, .45); w.n.stop(t + 3); this.scoreG.gain.setTargetAtTime(1, t + .4, .7);
+  }
+  /** How many beats of the war drums have gone by, or null when they are not playing. */
+  titleBeat() { return this.war && this.ctx.state === 'running' ? (this.ctx.currentTime - this.war.t) * 84 / 60 : null; }
+  /** A king in check: the score sinks until only its bones are left. */
+  dread(on) { if (!this.ctx || !!this.dreading === on) return; this.dreading = on; const t = this.ctx.currentTime, f = this.under.frequency; f.cancelScheduledValues(t); f.setTargetAtTime(on ? 260 : 20000, t, on ? .35 : .5); }
   duckMusic(v = .4, d = 2) { if (!this.ctx) return; const t = this.ctx.currentTime, g = this.duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, .08); g.setTargetAtTime(1, t + d, .7); }
   /** Synthesised fallback score: original D-minor 6/8 anthem in three stackable layers. */
   _sequencer() {

@@ -1,7 +1,7 @@
 // The party after a win. Only figures still alive at the end of the game are here: the winners dance round whoever they captured, and take turns tormenting them.
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, ease } from './util.js';
-import { Piece } from './pieces.js?v=14';
+import { Piece } from './pieces.js?v=15';
 // A leg lifts and lands softly: pos() is the top half of a wave without the corner at the floor, hop() a bounce without the crease.
 const PI = Math.PI, BPS = 132 / 60, pos = k => { k = Math.max(0, k); return k * k * (3 - 2 * k); }, hop = x => (1 - Math.cos(x * 2)) / 2, step = (x, a, b) => ease.io(clamp((x - a) / (b - a)));
 /** b: beats. f: which way round this one starts. Each fills in the pose and returns how high, and how far turned, the dancer is. */
@@ -59,7 +59,7 @@ export const Party = {
   },
   hatBack(C) { const F = this.fete, r = F && F.hats.get(C); if (!r) return; r.par.add(r.h); r.h.position.copy(r.p); r.h.quaternion.copy(r.q); r.h.scale.copy(r.s); F.hats.delete(C); },
   /** One dancer, b beats in. Nobody is quite on the beat, or puts quite the same into it, and the hips follow the feet. */
-  dance(c, b, x, z, yaw) { const p = c.p, q = p.pose = structuredClone(p.rest), o = c.own ||= { late: rand(-.1, .1), sway: rand(.7, 1.25) }; b += .2 + o.late; const n = Math.floor(b / 8); q.ik = 0; q.wR = [-.1, 1, .3]; q.wL = [.1, 1, .3]; const [y, turn] = DANCES[c.set[n % c.set.length]](q, b, c.f), s = Math.sin(b * PI + c.f * PI - .5); q.hip = [(q.hip?.[0] || 0) + .035 * s * o.sway, q.hip?.[1] || 0, q.hip?.[2] || 0]; q.upper = [q.upper[0], q.upper[1], q.upper[2] - .05 * s * o.sway]; p.pos.set(x, y, z); p.root.rotation.y = yaw + turn; this.glide(p, 'd' + n, .75); },
+  dance(c, b, x, z, yaw) { const p = c.p, q = p.pose = structuredClone(p.rest), o = c.own ||= { late: rand(-.1, .1), sway: rand(.7, 1.25) }; b += .2 + o.late; const n = Math.floor(b / 8); q.ik = 0; q.wR = [-.1, 1, .3]; q.wL = [.1, 1, .3]; const [y, turn] = (p.chestDance || DANCES[c.set[n % c.set.length]])(q, b, c.f), s = Math.sin(b * PI + c.f * PI - .5); q.hip = [(q.hip?.[0] || 0) + .035 * s * o.sway, q.hip?.[1] || 0, q.hip?.[2] || 0]; q.upper = [q.upper[0], q.upper[1], q.upper[2] - .05 * s * o.sway]; p.pos.set(x, y, z); p.root.rotation.y = yaw + turn; this.glide(p, 'd' + n, .75); },
   /** Show figure p in the pose it has just been given. When `key` changes, whatever it was doing melts into the new thing over `secs` instead of cutting to it; if it has to cross the deck, it walks. */
   glide(p, key, secs) {
     const F = this.fete, L = F.flow ||= new Map(), now = { pose: p.pose, x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.root.rotation.y }; let f = L.get(p); if (!f) L.set(p, f = { key, t: 1, secs: 1 });

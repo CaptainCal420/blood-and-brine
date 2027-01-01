@@ -1,8 +1,8 @@
 // Set pieces for the finales: the pirate king's chair, the Navy's gallows, and the hanging itself.
 import * as THREE from 'three';
 import { V3, rand, pick, clamp, lerp, ease, WATER_Y } from './util.js';
-import { Piece } from './pieces.js?v=14';
-import { Part, inst, tor, box, cyl, sph, lathe, W, C } from './models.js?v=5';
+import { Piece } from './pieces.js?v=15';
+import { Part, inst, tor, box, cyl, sph, lathe, W, C } from './models.js?v=6';
 import { E, K, M2, sculpt } from './sculpt.js';
 import { planking, velvet, carpet, weave, project } from './paint.js?v=1';
 const cone = (r, h, n = 14) => new THREE.ConeGeometry(r, h, n);

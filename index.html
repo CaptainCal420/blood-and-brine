@@ -11,7 +11,7 @@
   <title>Blood & Brine: Calico's Reckoning</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23500a10'/><text x='16' y='25' font-size='24' text-anchor='middle' fill='%23e0a83a'>&#9818;</text></svg>">
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
   <script
     type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","chess.js":"./vendor/chess.js"}}</script>
 </head>
@@ -98,6 +98,10 @@
         <option value="brutal">Brutal</option>
         <option value="standard">Standard</option>
       </select></label>
+    <label>Deck <select id="swab">
+        <option value="clean">Kept clean</option>
+        <option value="never">Bloodbath</option>
+      </select></label>
     <h2>Sound</h2>
     <label>Master <input type="range" id="v-master" min="0" max="1" step=".01"></label>
     <label>Music <input type="range" id="v-music" min="0" max="1" step=".01"></label>
@@ -126,8 +130,10 @@
     </div>
     <h2>View</h2>
     <label>Quality <select id="quality">
+        <option value="auto" selected>Auto</option>
         <option value="high">High</option>
-        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="light">Light</option>
       </select></label>
     <h2>Camera</h2>
     <p class="hint">Scroll or pinch to zoom in on whatever you point at. Drag to turn, right-drag or arrow keys to move.
@@ -152,9 +158,9 @@
       <div data-stage="pick">
         <fieldset id="sidepick">
           <legend>Your side</legend>
-          <label><input type="radio" name="side" value="w" checked><span><b>Pirates</b>Move first.</span></label>
-          <label><input type="radio" name="side" value="b"><span><b>Royal Navy</b>Move second.</span></label>
-          <label class="both"><input type="radio" name="side" value="?"><span><b>Toss a coin</b></span></label>
+          <label><input type="radio" name="berth" value="w" checked><span><b>Pirates</b>Move first.</span></label>
+          <label><input type="radio" name="berth" value="b"><span><b>Royal Navy</b>Move second.</span></label>
+          <label class="both"><input type="radio" name="berth" value="?"><span><b>Toss a coin</b></span></label>
         </fieldset>
         <div class="btns"><button id="mkroom" class="go">Create invite link</button></div>
         <p class="or">or join with a friend's code</p>
@@ -193,7 +199,7 @@
     <div class="deckrow">
       <p id="rv-score"></p>
       <div class="btns"><button id="again" class="go">Fight again</button><button id="rv-review" hidden></button><button
-          id="look">See the board</button></div>
+          id="look">See the board</button><button id="reel" hidden>Watch the best kills</button><button id="reel-wide" hidden title="Plays your best kills and saves them as a widescreen video">Save video</button><button id="reel-tall" hidden title="Plays your best kills and saves them upright, for TikTok, Reels and Shorts">Save for phone</button></div>
     </div>
   </section>
 
@@ -211,18 +217,30 @@
         id="rv-next">Next</button><button id="rv-done">Done</button></div>
   </aside>
 
-  <div id="start" class="modal">
-    <div class="card wide">
-      <h1>Blood <i>&amp;</i> Brine</h1>
-      <p class="sub">Calico's Reckoning</p>
-      <fieldset id="rivalpick">
-        <legend>Captain Calico</legend>
-        <label><input type="radio" name="mode" value="study" checked><span><img src="assets/calico.jpg" alt=""><b>Study with Calico</b>He talks you through every move. Slip up, see the better one, rewind as often as you like.</span></label>
-        <label><input type="radio" name="mode" value="three"><span><img src="assets/calico.jpg" alt=""><b>Fight Calico</b>A real match that counts. Three take-backs, then you live with it.</span></label>
-      </fieldset>
-      <p id="rivalnote"></p>
+  <aside id="puzzle" class="panel" aria-label="Your mistakes" hidden>
+    <strong id="pz-side"></strong>
+    <p id="pz-msg" role="status"></p>
+    <button id="pz-show" hidden>Show me</button>
+    <button id="pz-exit">Back to menu</button>
+  </aside>
+  <button id="reel-stop" hidden>Stop the replay</button>
+  <div id="start" class="modal" role="dialog" aria-labelledby="titlename">
+    <svg width="0" height="0" aria-hidden="true"><symbol id="i-skull" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><path d="M9 43 55 59M55 43 9 59"/></g><g fill="currentColor"><circle cx="7" cy="40" r="4.4"/><circle cx="5.5" cy="46" r="4"/><circle cx="57" cy="40" r="4.4"/><circle cx="58.500" cy="46" r="4"/><circle cx="7" cy="62" r="3.600"/><circle cx="57" cy="62" r="3.600"/><path fill-rule="evenodd" d="M32 4C18 4 10 13 10 25c0 7 3 11 7 14 1 1 1 3 1 5 0 3 2 4 5 4h18c3 0 5-1 5-4 0-2 0-4 1-5 4-3 7-7 7-14C54 13 46 4 32 4Zm-9.500 17a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13Zm19 0a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13ZM32 33l-3.500 7h7Z"/></g></symbol>
+      <symbol id="i-book" viewBox="0 0 64 64"><path fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" d="M32 16C25 10 15 10 7 12v37c8-2 18-2 25 4 7-6 17-6 25-4V12c-8-2-18-2-25 4Zm0 0v37M15 22c4-.500 7 0 10 1M15 32c4-.500 7 0 10 1M49 22c-4-.500-7 0-10 1M49 32c-4-.500-7 0-10 1"/></symbol>
+      <symbol id="i-swords" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M10 54 44 20c5-5 8-9 9-14-5 1-9 4-14 9L16 38"/><path d="M54 54 20 20c-5-5-8-9-9-14 5 1 9 4 14 9l23 23M9 41l14 14M55 41 41 55"/></g></symbol></svg>
+    <div class="title">
+      <header><h1 id="titlename">Blood <i>&amp;</i> Brine</h1><p class="sub">Calico's Reckoning</p></header>
+      <div class="stage">
+        <div id="emblem" aria-hidden="true"><svg><use href="#i-skull"/></svg></div>
+        <fieldset id="rivalpick">
+          <legend>Captain Calico</legend>
+          <label class="pick"><input type="radio" name="mode" value="study" checked><span><span class="coin"><img src="assets/calico.jpg" alt=""><em><svg aria-hidden="true"><use href="#i-book"/></svg></em></span><b>Study with Calico</b><small>He talks you through every move. Rewind as often as you like.</small></span></label>
+          <label class="pick"><input type="radio" name="mode" value="three"><span><span class="coin"><img src="assets/calico.jpg" alt=""><em><svg aria-hidden="true"><use href="#i-swords"/></svg></em></span><b>Fight Calico</b><small>A real match that counts. Three take-backs, then you live with it.</small></span></label>
+        </fieldset>
+      </div>
       <details id="ways">
-        <summary>More options: your side, the board, play a friend</summary>
+        <summary>More ways to play</summary>
+        <div class="sheet">
         <h2>Your side against Calico</h2>
         <fieldset>
           <legend>Your side</legend>
@@ -258,15 +276,18 @@
         <label class="both"><input type="radio" name="mode" value="o"><span><b>Play a friend online</b>Send a link and
             fight face to face, with video chat.</span></label>
       </fieldset>
+          <button type="button" id="waysdone">Done</button>
+        </div>
       </details>
-      <div class="btns"><button id="go" class="go" disabled>Loading the guns…</button></div>
-      <p class="warn"><b>Mature 17+</b> Intense violence, blood and gore, dismemberment. Set Gore to Standard to tone it
-        down.</p>
-      <p class="cred"><a href="https://github.com/CaptainCal420/blood-and-brine/blob/main/CREDITS.md" target="_blank"
-          rel="noopener">Credits and licences</a></p>
+      <label id="bath"><input type="checkbox" id="bloodbath"><i aria-hidden="true"></i><b>Bloodbath</b><small>Nobody cleans the deck. Good luck seeing the board.</small></label>
+      <p id="picked" role="status"></p>
+      <p id="rivalnote"></p>
+      <div class="btns"><button type="button" id="treasure" aria-haspopup="dialog">Treasure chest</button><button id="go" class="go" disabled>Loading the guns…</button><button type="button" id="mistakes" hidden>Your mistakes</button></div>
+      <p class="warn"><b>Mature 17+</b> Intense violence, blood and gore. Set Gore to Standard to tone it down. <a href="https://github.com/CaptainCal420/blood-and-brine/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits and licences</a></p>
     </div>
+    <button type="button" id="titlemusic" aria-label="War drums"><svg viewBox="0 0 64 64" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M10 24v20c0 6 10 11 22 11s22-5 22-11V24M32 35c12 0 22-5 22-11s-10-11-22-11-22 5-22 11 10 11 22 11ZM14 50l10-16 8 20 8-20 10 16"/></svg></button>
   </div>
-  <script type="module" src="src/game.js?v=33"></script>
+  <script type="module" src="src/game.js?v=34"></script>
 </body>
 
 </html>

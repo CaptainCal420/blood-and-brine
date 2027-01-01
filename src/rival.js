@@ -148,6 +148,7 @@ export class Rival {
     if (r.skill) this.setSkill(r.skill);
     this.asked = 0;
     const better = r.better?.move || (r.marks && r.marks.good.join('')) || '';
+    this.g.puzzles?.verdict(r.loss, r.talk, !!r.offer, better, r.better?.why);
     const told = await this.verdict(r.loss, r.talk, !!r.offer, better, r.better?.why);
     if (ep !== this.g.epoch) return false;
     await this.found(told ? null : r.best);
@@ -187,6 +188,7 @@ export class Rival {
       let replyObj = null;
       if (replyUci && !ch.isGameOver()) { try { replyObj = ch.move({ from: replyUci.slice(0, 2), to: replyUci.slice(2, 4), promotion: replyUci[4] }); ch.undo(); } catch { /* ignore */ } }
 
+      this.g.puzzles?.verdict(loss, null, false, bestUci, replyObj?.captured ? 'It allows ' + replyObj.san + '.' : '');
       const floor = this.study && $('rv-coach').checked ? 85 : 190, offering = loss >= floor && bestMoveObj && $('rv-coach').checked && this.backs > 0, told = await this.verdict(loss, null, offering, bestUci);
       if (ep !== this.g.epoch) return false;
       await this.found(!told && bestUci && last.from + last.to + (last.promotion || '') === bestUci ? 'best' : !told && loss <= 15 && (last.captured || /[+]|^O-O/.test(last.san)) ? 'good' : null);
@@ -322,8 +324,8 @@ export class Rival {
   }
   show(kind, title, line, sq) {
     const el = $('props'), b = document.createElement('b'), good = !/miss|bad|blunder/.test(kind), g = this.g;
-    b.textContent = title; el.replaceChildren(b, line); el.className = kind; void el.offsetWidth; el.classList.add('on');
-    const medal = { big: ['★', '#d99a1c'], got: ['★', '#d99a1c'], near: ['✓', '#3c9a4b'], bad: ['?', '#d8652b'], blunder: ['??', '#c0202c'] }[kind]; if (sq && medal) g.badge(sq, title === 'Brilliant!' ? '!!' : medal[0], medal[1]);
+    b.textContent = title; el.replaceChildren(b, line); el.className = kind; void el.offsetWidth; el.classList.add('on'); if (!sq) g.words.say(kind, title, b);
+    const medal = { big: ['★', '#d99a1c'], got: ['★', '#d99a1c'], near: ['✓', '#3c9a4b'], bad: ['?', '#d8652b'], blunder: ['??', '#c0202c'] }[kind]; if (sq && medal) g.badge(sq, title === 'Brilliant!' ? '!!' : medal[0], kind); g.words.say(kind, title, b);
     if (good) {
       $('rv').classList.add('props'); setTimeout(() => $('rv').classList.remove('props'), 2200);
       const p = sq && g.at(sq); if (p) g.vfx.props(p.pos.clone(), kind === 'big');
@@ -411,6 +413,7 @@ export class Rival {
     // Only a turn that really has dragged on gets a word about it, and only once.
     if (!this.nagged && this.g.human() && !this.g.busy && !this.g.over && !this.choose && !this.playing && performance.now() - this.turnAt > (this.study ? 150 : 90) * 1000) { this.nagged = true; this.talk({ kind: this.study ? 'stuck' : 'slow' }); }
     const r = await this.ask('/orders', this.g.busy || this.waiting ? {} : { moves: this.uci(), you: this.g.mode }, 4000);
+    if (!this.on) return;
     for (const o of (r && r.orders) || []) {
       if (o === 'hint') this.hint();
       else if (o === 'back') { if (this.choose) this.answer(true); else this.takeBack(); }

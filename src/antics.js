@@ -1,8 +1,8 @@
 // What the pawns get up to while nobody is looking: the deckhands slack off, the marines keep up appearances. One of each crew at a time, or two while the board is full.
 import * as THREE from 'three';
 import { V3, rand, clamp } from './util.js';
-import { GAIT, blendGait } from './steeds.js?v=6';
-import { Part, inst, C, cyl, sph, tor } from './models.js?v=5';
+import { GAIT, blendGait } from './steeds.js?v=7';
+import { Part, inst, C, cyl, sph, tor } from './models.js?v=6';
 const PI = Math.PI, st = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, hold = (a, b, c, d, x) => st(a, b, x) * (1 - st(c, d, x)), DOWN = V3(0, -1, 0), UP = V3(0, 1, 0), lathe = (p, n = 18) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), n);
 const MAKE = {
   rum: () => new Part().add(lathe([[0, -.13], [.07, -.13], [.078, -.1], [.078, .05], [.05, .1], [.026, .13], [.024, .22], [.034, .225], [.034, .25], [0, .25]]), 0x2f6b2a, 's').add(new THREE.CylinderGeometry(.08, .08, .09, 18, 1, true), 0xe8d6a8, 'm', [0, -.03, 0]),
@@ -23,13 +23,13 @@ const MAKE = {
 }, TPL = {};
 /** k: 0 to 1 through the act. a.hand(side, x, y, z, weight, elbow): R is the figure's right; a.head(nod, turn, tilt). Space is the chest's: shoulders y .52, nose y .88 z .2, hips y 0. */
 export const ACTS = {
-  // Bone Seers: always half way through a spell
+  // Sea Warlocks: always half way through a spell
   wb: {
     flame: { s: 5.4, turn: 1, prop: 'orb', f(k, a) { const g = hold(.08, .22, .84, .94, k), w = Math.sin(k * 26), up = hold(.6, .7, .78, .86, k); a.hand('L', .13, .36 + .12 * up, .4, g, [1, -.8, 0]); a.hand('R', -.05 + .09 * w, .64 + .16 * up, .4 + .05 * Math.cos(k * 26), g, [-1, .1, 0]); a.float(.1, .52 + .17 * up + .02 * Math.sin(k * 30), .46, g * (1 + .5 * up), k * 14); a.head(.18 * g - .24 * up, .1 * w * g, 0); if (g > .8) a.puff('prop', k, .035, { size: .13, a: .6, sp: .1, rise: .55, life: .8, col: [.12, .9, .3] }); } },
     skull: { s: 6, turn: 1, prop: 'skull', f(k, a) { const g = hold(.08, .2, .84, .94, k), n = hold(.5, .56, .74, .8, k); a.hand('R', -.2, .5, .4, g, [-1, -.7, 0]); a.hand('L', .2, .5, .4, g, [1, -.7, 0]); a.float(0, .72 + .04 * Math.sin(k * 24), .48, g, n ? PI + .25 * Math.sin(k * 60) * n : k * 16, PI * n); a.head(.06 * g + .16 * Math.sin(k * 55) * n, .1 * n, .16 * n); if (g > .8) a.puff('prop', k, .07, { size: .1, a: .4, sp: .06, rise: .3, life: .8, col: [.1, .7, .25] }); } },
     runes: { s: 5.6, turn: 1, prop: 'runes', f(k, a) { const g = hold(.06, .24, .8, .94, k), y = st(.1, .85, k), t = Math.sin(k * 110) * .012 * g; a.hand('R', -.5, .74 + t, .2, g, [-1, -.5, -.3]); a.hand('L', .5, .74 - t, .2, g, [1, -.5, -.3]); a.float(0, -.75 + 1.35 * y, 0, g, k * 9); a.head(-.34 * g, 0, .05 * Math.sin(k * 20) * g); if (g > .8) a.puff('prop', k, .05, { size: .16, a: .35, sp: .5, rise: .5, life: .9, col: [.08, .6, .22] }); } }
   },
-  // First Lieutenants: an officer is always running something
+  // Chaplains: a man of God is always running something
   bb: {
     spyglass: { s: 5.6, turn: 0, prop: 'spyglass', f(k, a) { const g = hold(.08, .2, .8, .92, k), y = Math.sin(k * 9) * .5 * hold(.25, .35, .7, .78, k); a.hand('R', -.06, .84, .28, g, [-1, -.5, .2]); a.hand('L', .03, .8, .5, g, [1, -.7, 0]); a.twist(y * .7); a.level(.05, .9, .44, g); a.head(.02, y * .2, .06 * g); } },
     orders: { s: 6, turn: 1, prop: 'orders', f(k, a) { const g = hold(.06, .18, .58, .66, k), p = hold(.66, .74, .88, .96, k); a.hand('L', .12, .44, .42, Math.max(g, p * .6), [1, -.8, 0]); a.hand('R', -.14, .5, .42, g, [-1, -.8, 0]); a.hand('R', -.3, .68, .62, p, [-1, -.4, 0]); a.hold('L', V3(-.1, 1, -.35), Math.max(g, p * .6)); a.head(.3 * g - .05 * p, .22 * Math.sin(k * 24) * g - .4 * p, 0); } },

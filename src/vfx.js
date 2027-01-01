@@ -77,7 +77,8 @@ class Shards {
   update(dt, vfx) {
     let dirty = false; const m = new THREE.Matrix4(), dq = new THREE.Quaternion(), e = new THREE.Euler(), sc = V3();
     for (let i = 0; i < this.n; i++) {
-      const b = this.a[i]; if (!b || (b.rest && b.keep)) continue; dirty = true; b.t += dt;
+      const b = this.a[i]; if (!b || (b.rest && b.keep && !b.beak)) continue; dirty = true; b.t += dt;
+      if (b.beak) { b.k = (b.k || 0) + dt * 4.5; b.p.lerp(b.beak, Math.min(1, b.k * b.k)); if (b.k >= 1) { this.a[i] = null; this.o.setMatrixAt(i, this.zero); continue; } this.o.setMatrixAt(i, m.compose(b.p, b.q, sc.copy(b.s).multiplyScalar(1 - b.k * .6))); continue; }
       if (!b.rest) {
         b.v.y += GRAV * dt; b.p.addScaledVector(b.v, dt); e.set(b.w.x * dt, b.w.y * dt, b.w.z * dt); b.q.premultiply(dq.setFromEuler(e));
         if (b.p.y < .04 && b.p.y > -.8 && onBoard(b.p.x, b.p.z)) {
@@ -124,6 +125,8 @@ export class VFX {
     for (let i = 0; i < n; i++) { const v = V3(rand(-1, 1), rand(-.6, 1), rand(-1, 1)).multiplyScalar(sp); if (dir) v.addScaledVector(dir, rand(.2, 1)); v.y += rise;
       this.smoke.emit(this.t, p.x + rand(-r, r), p.y + rand(-r, r), p.z + rand(-r, r), v.x, v.y, v.z, life * rand(.6, 1.2), size * rand(.6, 1.2), grow, ...col, a, 0, 1.8, 0); }
   }
+  /** Every chip of bone, flesh, wood or metal that has come to rest and would otherwise lie there for good. */
+  litter() { const L = []; for (const k in this.shards) for (const b of this.shards[k].a) if (b && b.rest && b.keep && !b.beak) L.push(b); return L; }
   shard(kind, p, n, sp = 6, dir = null, keep = .5, s = 1) {
     if (this.gore < .5 && (kind === 'bone' || kind === 'flesh')) n = Math.ceil(n * .25);
     for (let i = 0; i < n; i++) { const v = V3(rand(-1, 1), rand(.1, 1.3), rand(-1, 1)).multiplyScalar(sp * rand(.4, 1)); if (dir) v.add(dir);

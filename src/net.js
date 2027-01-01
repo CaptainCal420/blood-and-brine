@@ -135,7 +135,7 @@ export class Net {
   /** The start button, with "Play a friend online" chosen. */
   enter() { if (this.saved) return this.resume(this.saved); if (this.invite) return this.join(this.invite); this.stage('pick'); }
   stage(s, msg = '') { $('lobby').hidden = !s; for (const e of document.querySelectorAll('#lobby [data-stage]')) e.hidden = !e.dataset.stage.split(' ').includes(s); $('lobbymsg').textContent = msg; }
-  async create() { const pick = document.querySelector('[name=side]:checked').value; this._start({ host: true, code: rnd(CODE), token: rnd(16), friend: null, n: 0, color: pick === '?' ? (Math.random() < .5 ? 'w' : 'b') : pick, moves: [], end: null, result: null }); }
+  async create() { const pick = document.querySelector('[name=berth]:checked').value; this._start({ host: true, code: rnd(CODE), token: rnd(16), friend: null, n: 0, color: pick === '?' ? (Math.random() < .5 ? 'w' : 'b') : pick, moves: [], end: null, result: null }); }
   async join(code) { code = cleanCode(code); if (code.length !== CODE) return this.stage('pick', `That code should be ${CODE} letters and numbers.`); this._start({ host: false, code, token: rnd(16), friend: null, n: 0, color: null, moves: [], end: null, result: null }); }
   resume(s) { this._start(s); if (s.n) this._begin(); }
   _start(s) {

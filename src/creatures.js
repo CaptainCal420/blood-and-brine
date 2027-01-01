@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { V3, rand, lerp, clamp } from './util.js';
 import { E, K, M2, sculpt, line } from './sculpt.js';
-import { materials, Part, inst, cyl, sph, cone, tor, cap, lathe, C } from './models.js?v=5';
+import { materials, Part, inst, cyl, sph, cone, tor, cap, lathe, C } from './models.js?v=6';
 const PI = Math.PI, Y = V3(0, 1, 0);
 let WET; const wet = () => WET ||= Object.assign(materials().k.clone(), { roughness: .26, bumpScale: 1.6 });
 /** Build a part and hang it on a parent. Skin gets a wet shine. */

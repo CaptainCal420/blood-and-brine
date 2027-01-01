@@ -1,10 +1,10 @@
 // Twelve characters on a segmented dismemberment rig, plus the rigid-body world their pieces fall into.
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, onBoard, sqToPos, canvas, canvasTex, GRAV, WATER_Y } from './util.js';
-import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js?v=5';
-import { addMouth } from './lips.js?v=1';
-import { crewHead } from './crew.js?v=4';
-import { steed, SADDLE, Mount } from './steeds.js?v=6';
+import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js?v=6';
+import { addMouth } from './lips.js?v=2';
+import { crewHead } from './crew.js?v=5';
+import { steed, SADDLE, Mount } from './steeds.js?v=7';
 const PI = Math.PI, RIDE = { horse: .88, man: .77, film: { horse: 1.22, man: 1 }, thR: [-1.0, .1, -.62], thL: [-1.0, -.1, .62], shR: [1.25, 0, .3], shL: [1.25, 0, -.3], armR: [-.55, .12, -.14], armL: [-.55, -.12, .14], foreR: [-.95, .3, 0], foreL: [-.95, -.3, 0] }; // knights ride on the board and fight on foot in the kill-cams
 export { materials };
 // ---------- poses. Joint eulers (YXZ); wR/wL are weapon directions in body space.
@@ -26,7 +26,7 @@ const hip = (s, o = {}) => ({ on: 'lower', at: [s * .25, .05, .05], dir: [s * .2
 const STOW = {
   wk: { wR: hip(1), wL: { on: 'lower', at: [-.13, .08, .21], dir: [.45, -1, .12], x: [-1, 0, 0], s: .9 } }, bk: { wR: hip(1), wL: { on: 'lower', at: [-.13, .08, .21], dir: [.45, -1, .12], x: [-1, 0, 0], s: .9 } },
   wq: { wR: hip(1), wL: hip(-1) }, bq: { wL: hip(1, { at: [.24, .0, .12], dir: [.52, -.85, .1] }) }, wp: { wR: hip(1) },
-  wb: { wR: back({ at: [-.14, .16, -.3], dir: [.2, -1, -.1], s: .78 }) }, wn: { wR: back({ at: [.17, .5, -.42], dir: [-.55, -.85, -.05] }), wL: back({ at: [-.17, .5, -.36], dir: [.55, -.85, -.05] }) },
+  wb: { wR: back({ at: [-.24, .0, -.27], dir: [-.1, 1, -.06], s: .8 }) }, wn: { wR: back({ at: [.17, .5, -.42], dir: [-.55, -.85, -.05] }), wL: back({ at: [-.17, .5, -.36], dir: [.55, -.85, -.05] }) },
   bb: { wR: back({ at: [-.1, .3, -.3], s: .85 }) }, bn: { wR: back({ at: [-.06, .42, -.36], dir: [.1, -1, -.2], s: .85 }) }, bp: { wR: back({ at: [-.1, .28, -.3] }) }, wr: {}, br: {}
 };
 const CALM = { ...P0, ik: 0, armR: [.06, 0, -.2], armL: [.06, 0, .2], foreR: [-.32, 0, 0], foreL: [-.32, 0, 0], wR: [0, -.6, .8], wL: [0, -.6, .8] }, CLASP = { armR: [-.2, 0, -.2], foreR: [-1.15, .75, 0], armL: [-.2, 0, .2], foreL: [-1.15, -.75, 0] }, AKIMBO = { armL: [.2, 0, .72], foreL: [0, 0, -1.5] };
@@ -44,7 +44,7 @@ const BAST = {};
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }; const glyphTex = {};
 function glyphSprite(color, type) {
   const k = color + type; if (!glyphTex[k]) { const [c, g] = canvas(192), royal = type === 'k' || type === 'q'; g.scale(2, 2); g.beginPath(); g.arc(48, 48, 43, 0, 7); g.fillStyle = royal ? '#e8b23e' : color === 'w' ? 'rgba(58,30,14,.95)' : 'rgba(206,201,186,.97)'; g.fill(); g.lineWidth = royal ? 7 : 5; g.strokeStyle = royal ? (color === 'w' ? '#121115' : '#b5121f') : color === 'w' ? '#e0a83a' : '#1b2f62'; g.stroke(); g.fillStyle = royal ? (color === 'w' ? '#121115' : '#8e0f18') : color === 'w' ? '#ffe2a0' : '#1b2f62'; g.font = '62px "Segoe UI Symbol","DejaVu Sans",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(GLYPH[type] + '\uFE0E', 48, 51); glyphTex[k] = canvasTex(c); }
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyphTex[k], depthWrite: false, transparent: true, toneMapped: false, fog: false, color: 0xbfbfbf })); s.scale.setScalar(type === 'k' || type === 'q' ? .62 : .5); s.renderOrder = 7; return s;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyphTex[k], depthWrite: true, alphaTest: .5, transparent: true, toneMapped: false, fog: false, color: 0xbfbfbf })); s.scale.setScalar(type === 'k' || type === 'q' ? .62 : .5); s.renderOrder = 7; return s;
 }
 /** The whole stand as the symbol: a disc-filling chess glyph, or a big round shield on the near wall of a gun tower. */
 const standM = {}, standG = new THREE.CircleGeometry(1, 64), STAND = 1.24, BACK = .55, SMALL = .8, SHAPE = { p: [.94, .84], b: [.85, 1.15] }, INSIDE = .95, FIT = {}; // BACK: the figure stands at the far edge so its symbol shows
@@ -143,7 +143,7 @@ export class Piece {
     }
     if (bare) this.base.visible = false; else if (board) this.base.visible = !this.bast; // bare: symbols are off, so no stand either
     const [wide, tall] = (board && SHAPE[this.type]) || [1, 1], rs = this.t.scale; this.rig.scale.set(rs * wide, rs * tall, rs * wide); if (!this.bast) this.mark.position.y = 2.1 * rs * tall + 1.1 + (this.type === 'k' ? .15 : 0); // pawns short, bishops tall and thin, on the board only: the kill-cams are staged at natural size
-    const on = mode === 'base', S = this.size = board ? SMALL : 1, k = (on ? STAND : 1) / S; this.shade.visible &&= !on; this.shade.position.y = (bare ? .018 : .078) / S; this.mark.visible = mode === 'head'; this.plate.visible = on; this.root.scale.setScalar(S); this.base.scale.set(k, 1 / S, k); this.mark.scale.setScalar((this.type === 'k' || this.type === 'q' ? .62 : .5) / S); this.hit.scale.set(1 / S, 1, 1 / S); this.fit(0, 0);
+    const on = mode === 'base', S = this.size = board ? SMALL : 1, k = (on ? STAND : 1) / S; this.shade.visible &&= !on; this.shade.position.y = (bare ? .018 : .078) / S; this.mark.visible = mode === 'head'; this.plate.visible = on; this.root.scale.setScalar(S); this.base.scale.set(k, 1 / S, k); this.mark.scale.setScalar((this.type === 'k' || this.type === 'q' ? .52 : .4) / S); this.hit.scale.set(1 / S, 1, 1 / S); this.fit(0, 0);
   }
   /** Shift the figure towards (x, z), as far as it can go with its weapons still inside the square. */
   fit(x, z) {
@@ -201,7 +201,7 @@ export class Piece {
   walk(ph, amp = .55, run = 0) {
     const s = Math.sin(ph), c = Math.cos(ph), p = this.pose; p.thR = [s * amp, 0, -.05]; p.thL = [-s * amp, 0, .05]; p.shR = [Math.max(0, c) * amp * 1.3, 0, 0]; p.shL = [Math.max(0, -c) * amp * 1.3, 0, 0]; p.hip = [0, -Math.abs(s) * .05 - run * .05, 0]; p.upper = [run * .25 + .04, s * .1, 0]; if (this.stowed) { p.armR = [-s * amp * .7, 0, -.2]; p.armL = [s * amp * .7, 0, .2]; } this.apply();
   }
-  idle(t) { if (this.busy) return; const J = this.j, b = Math.sin(t * 1.7 + this.phase), y = Math.sin(t * .6 + this.phase * 2); J.upper.rotation.x = this.pose.upper[0] + b * .018; J.upper.position.y = 1.03 + b * .008; J.head.rotation.y = y * .22; J.head.rotation.x = b * .03; if (this.gun) this.gun.rotation.y = y * .05; }
+  idle(t) { if (this.busy) return; const J = this.j, b = Math.sin(t * 1.7 + this.phase), y = Math.sin(t * .6 + this.phase * 2); J.upper.rotation.x = this.pose.upper[0] + b * .018; J.upper.position.y = 1.03 + b * .008; J.head.rotation.y = y * .22; J.head.rotation.x = b * .03; J.head.rotation.z = this.pose.head[2]; /* others add a tilt to this every frame, so it has to start from rest */ if (this.gun) this.gun.rotation.y = y * .05; }
   /** Cap a wound: raw flesh disc, bone stub and hanging tissue. */
   _wound(parent, x, y, z, r, rot = [0, 0, 0]) {
     const M = materials(), g = new THREE.Group(); g.position.set(x, y, z); g.rotation.set(...rot); const d = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 6, 0, PI * 2, 0, PI / 2), M.gore); d.scale.y = .35; g.add(d);
@@ -230,8 +230,10 @@ export class Piece {
 // ---------- rigid bodies
 const _q = new THREE.Quaternion(), CORN = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) CORN.push([x, y, z]);
 Piece.all = new Set();
+/** How much room each rank takes up, standing: radius and height at full size. */
+const BULK = { p: [.27, 1.55], r: [.62, 1.35], n: [.45, 2.1], b: [.27, 2.2], q: [.3, 2], k: [.33, 2] };
 export class Gibs {
-  constructor(scene, vfx) { this.scene = scene; this.vfx = vfx; this.bodies = []; this.onWater = null; this.onThud = null; this.max = 90; this.launched = 0; this.overboard = 0; }
+  constructor(scene, vfx) { this.scene = scene; this.vfx = vfx; this.bodies = []; this.onWater = null; this.onThud = null; this.max = 90; this.jolted = new Set(); this.ground = null; this.launched = 0; this.overboard = 0; }
   /** Turn a scene object into an oriented-box rigid body. fate: persist | sweep | fade */
   launch(o, v, w, opts = {}) {
     if (!o) return null; o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(), bb = new THREE.Box3(), t = new THREE.Box3(), m = new THREE.Matrix4();
@@ -247,7 +249,7 @@ export class Gibs {
   /** Settled pieces shrink with the living cast between cinematics. */
   resize(b, dt) { const k = b.k || 1, t = this.board ? SMALL : 1; if (k === t) return; const q = this.board ? Math.max(t, k - dt * .5) : 1; b.k = q; b.h.scale.setScalar(q); b.h.position.y *= q / k; }
   update(dt) {
-    const n = Math.max(1, Math.ceil(dt / .009)), h = dt / n;
+    this._rock(dt); const n = Math.max(1, Math.ceil(dt / .009)), h = dt / n;
     for (const b of [...this.bodies]) {
       b.t += dt; if (b.held) continue;
       if (b.sinking) { b.sinking -= dt; b.h.position.y -= dt * .35; if (b.sinking <= 0) this.remove(b); continue; }
@@ -258,14 +260,37 @@ export class Gibs {
     }
   }
   _sea(b) { if (b.h.position.y < WATER_Y) { b.water = true; b.wt = 0; b.v.set(0, 0, 0); this.overboard++; this.onWater && this.onWater(b); return true; } return false; }
+  /** Who and what a loose body runs into besides the deck: the crew, the other dead, and the ship herself. */
+  _collide(b, dt) {
+    const p = b.h.position, v = b.v, br = b.sphere || Math.min(.34, b.e.length() * .55); if (!b.out) { b.out = new Set(); for (const P of Piece.all) { const [r, h] = BULK[P.type], s = P.size || 1; if (Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < r * s + br + .06 && p.y < h * s + br) b.out.add(P); } } // whoever it came off, or was cut down by, does not count until it is clear of them
+    for (const P of Piece.all) {
+      if (P.dead || P.bodyGone || P.gone.size || !P.root.visible) continue; const s = P.size || 1, [r0, h0] = BULK[P.type], r = r0 * s + br, h = h0 * s, dx = p.x - P.pos.x, dz = p.z - P.pos.z, d = Math.hypot(dx, dz), y = p.y - P.pos.y; if (d > r || y > h + br || y < -.5) { b.out.delete(P); continue; } if (b.out.has(P)) continue;
+      const nx = d > 1e-3 ? dx / d : 1, nz = d > 1e-3 ? dz / d : 0; if (y > h - .12 && v.y < 0) { v.y *= -.25; v.x += nx * 1.6; v.z += nz * 1.6; this._bump(b, P, nx, nz, 2); continue; } // came down on a head: rolls off it
+      p.x = P.pos.x + nx * r; p.z = P.pos.z + nz * r; const vn = v.x * nx + v.z * nz; if (vn >= 0) continue; const tx = v.x - vn * nx, tz = v.z - vn * nz; v.x = tx * .7 - vn * .3 * nx; v.z = tz * .7 - vn * .3 * nz; if (!b.sphere) { b.w.x += -nz * vn * 1.4 + rand(-1, 1); b.w.z += nx * vn * 1.4 + rand(-1, 1); b.w.y += rand(-1.5, 1.5) * -vn * .3; } this._bump(b, P, nx, nz, -vn);
+    }
+    if (b.t > .3) for (const o of this.bodies) { // the dead lie on the dead
+      if (o === b || o.dead || o.water || o.held || o.sinking || o.t < .3) continue; const q = o.h.position, or = o.sphere || Math.min(.34, o.e.length() * .55), R = (br + or) * .8, dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > R * R || d2 < 1e-6) continue; const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, nz = dz / d, push = (R - d) * .5; p.x += nx * push; p.z += nz * push; if (ny > .3) p.y += ny * push;
+      const vn = (v.x - o.v.x) * nx + (v.y - o.v.y) * ny + (v.z - o.v.z) * nz; if (vn > -.25) continue; const J = -(1.25 * vn) / (b.im + o.im); v.x += nx * J * b.im; v.y += ny * J * b.im; v.z += nz * J * b.im; if (vn < -1.3) { if (o.asleep) { o.asleep = false; o.still = 0; o.t = Math.min(o.t, 5); o.v.set(0, 0, 0); } o.v.x -= nx * J * o.im; o.v.y = Math.max(o.v.y, .25 * J * o.im); o.v.z -= nz * J * o.im; o.w.set(rand(-3, 3), rand(-3, 3), rand(-3, 3)); if ((b.knocks = (b.knocks || 0) + 1) < 4) this.onThud && this.onThud(b, -vn); }
+    }
+    if (!this.ground || onBoard(p.x, p.z, 8.15)) return false; const h = this.ground(p.x, p.z); if (h < -3 || p.y - br > h) return false; // rails, barrels, torches, masts, the stern gallery
+    if (p.y > h - .3) { const hit = -v.y; p.y = h + br; v.y = hit > 1.4 ? hit * .3 : 0; const f = Math.exp(-5 * dt) * (hit > .5 ? .7 : 1); v.x *= f; v.z *= f; b.w.multiplyScalar(f); if (hit > 2 && b.hits < 5) { b.hits++; this.onThud && this.onThud(b, hit); } if (v.lengthSq() < .1) { b.still += dt; if (b.still > .3) b.asleep = true; } return true; }
+    const sp = Math.hypot(v.x, v.z); p.x -= v.x * dt * 1.6; p.z -= v.z * dt * 1.6; const gx = this.ground(p.x + .2, p.z) - this.ground(p.x - .2, p.z), gz = this.ground(p.x, p.z + .2) - this.ground(p.x, p.z - .2), g = Math.hypot(gx, gz); if (g > .1) { const nx = -gx / g, nz = -gz / g, vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= 1.4 * vn * nx; v.z -= 1.4 * vn * nz; } else { v.x *= -.4; v.z *= -.4; } } else { v.x *= -.4; v.z *= -.4; }
+    b.w.x += rand(-1, 1) * sp * .5; b.w.z += rand(-1, 1) * sp * .5; if (sp > 1.5 && b.hits < 5) { b.hits++; this.onThud && this.onThud(b, sp); } return false;
+  }
+  /** Somebody standing there takes the weight of it, and shows it. */
+  _bump(b, P, nx, nz, hit) {
+    const a = clamp(hit * (b.sphere ? .09 : .022 / Math.sqrt(b.im)), 0, .42); this.bumps = (this.bumps || 0) + 1; if (a < .03) return; const c = Math.cos(P.root.rotation.y), s = Math.sin(P.root.rotation.y), lx = -nx * c + nz * s, lz = -nx * s - nz * c; if (!P.jolt || P.jolt.a < a) P.jolt = { t: 0, a, x: lz, z: -lx }; this.jolted.add(P);
+    if (hit > 1.4 && (b.knocks = (b.knocks || 0) + 1) < 5) { this.onThud && this.onThud(b, hit); if (b.flesh && this.vfx) this.vfx.blood(b.h.position, V3(nx, .5, nz), 16, 2.4, .9); }
+  }
+  _rock(dt) { for (const P of this.jolted) { const j = P.jolt; j.t += dt; const e = Math.exp(-j.t * 3.6), k = j.a * e * Math.sin(Math.min(j.t * 9, 40)) * 1.5; if (j.t > 1.6 || P.dead) { P.rig.rotation.x = P.rig.rotation.z = 0; P.jolt = null; this.jolted.delete(P); } else { P.rig.rotation.x = j.x * k; P.rig.rotation.z = j.z * k; } } }
   _ball(b, dt) {
-    const p = b.h.position; b.v.y += GRAV * dt; p.addScaledVector(b.v, dt); const r = b.sphere;
+    const p = b.h.position; b.v.y += GRAV * dt; p.addScaledVector(b.v, dt); this._collide(b, dt); const r = b.sphere;
     if (p.y < r && p.y > -.5 && onBoard(p.x, p.z)) { p.y = r; if (b.v.y < -1.5) { this.onThud && this.onThud(b, -b.v.y); this.vfx.sparks(p, 8, 3); } b.v.y = Math.abs(b.v.y) > .8 ? -b.v.y * .4 : 0; const f = Math.exp(-(b.roll ?? .5) * dt); b.v.x *= f; b.v.z *= f; }
     const s = Math.hypot(b.v.x, b.v.z); if (s > .02) b.h.quaternion.premultiply(_q.setFromAxisAngle(V3(b.v.z / s, 0, -b.v.x / s), s * dt / r)); else if (b.t > 1) b.asleep = true; this._sea(b);
   }
   _step(b, dt) {
     const p = b.h.position, q = b.h.quaternion; b.v.y += GRAV * dt; p.addScaledVector(b.v, dt); const wl = b.w.length(); if (wl > 1e-4) q.premultiply(_q.setFromAxisAngle(b.w.clone().divideScalar(wl), wl * dt)).normalize();
-    if (this._sea(b)) return; if (!onBoard(p.x, p.z) || p.y < -.7) return;
+    if (this._collide(b, dt)) return; if (this._sea(b)) return; if (!onBoard(p.x, p.z) || p.y < -.7) return;
     let pen = 0, touch = 0; const r = V3(), vp = V3(), j = V3(), up = V3(0, 1, 0), hard = -b.v.y;
     for (const c of CORN) {
       r.set(c[0] * b.e.x, c[1] * b.e.y, c[2] * b.e.z).applyQuaternion(q); const y = p.y + r.y; if (y > 0) continue; touch++; pen = Math.max(pen, -y);
