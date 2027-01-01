@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, onBoard, sqToPos, canvas, canvasTex, GRAV, WATER_Y } from './util.js';
 import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js';
-import { steed } from './steeds.js';
-const PI = Math.PI, RIDE = { size: .97, yaw: 1.28 }; // knights are horses on the board, side-on so the outline reads, and men in the kill-cams
+import { steed, SADDLE } from './steeds.js';
+const PI = Math.PI, RIDE = { horse: .88, man: .77, thR: [-1.0, .1, -.62], thL: [-1.0, -.1, .62], shR: [1.25, 0, .3], shL: [1.25, 0, -.3], armR: [-.55, .12, -.14], armL: [-.55, -.12, .14], foreR: [-.95, .3, 0], foreL: [-.95, -.3, 0] }; // knights ride on the board and fight on foot in the kill-cams
 export { materials };
 // ---------- poses. Joint eulers (YXZ); wR/wL are weapon directions in body space.
 const P0 = { hip: [0, 0, 0], body: [0, 0, 0], lower: [0, 0, 0], upper: [0, 0, 0], head: [0, 0, 0], armR: [0, 0, -.12], armL: [0, 0, .12], foreR: [-.2, 0, 0], foreL: [-.2, 0, 0], thR: [0, 0, -.06], thL: [0, 0, .06], shR: [0, 0, 0], shL: [0, 0, 0], wR: [0, .2, 1], wL: [0, .2, 1] };
@@ -90,7 +90,7 @@ export class Piece {
     mk('body', this.rig, 0, 0, 0); mk('lower', J.body, 0, 1.0, 0, t.lo); mk('upper', J.body, 0, 1.03, 0, t.up); mk('head', J.upper, 0, .64, .01, t.h); mk('hat', J.head, 0, .33, 0, t.hat);
     mk('thR', J.lower, -.13, -.06, 0, t.thigh); mk('thL', J.lower, .13, -.06, 0, t.thigh); mk('shR', J.thR, 0, -.43, 0, t.shin); mk('shL', J.thL, 0, -.43, 0, t.shin);
     mk('armR', J.upper, -.335, .52, 0, t.uarm); mk('armL', J.upper, .335, .52, 0, t.uarm); mk('foreR', J.armR, 0, -.3, 0, t.farm); mk('foreL', J.armL, 0, -.3, 0, t.farm); mk('wR', J.foreR, 0, -.33, .03, t.w1); mk('wL', J.foreL, 0, -.33, .03, t.w2);
-    if (type === 'n') { const h = this.steed = steed(color); h.name = 'steed'; h.rotation.order = 'YXZ'; h.scale.setScalar(RIDE.size / t.scale); this.side = h.rotation.y = color === 'w' ? RIDE.yaw : -RIDE.yaw; h.visible = false; this.rig.add(h); }
+    if (type === 'n') { const h = this.steed = steed(color); h.name = 'steed'; h.rotation.order = 'YXZ'; h.scale.setScalar(RIDE.horse / t.scale); h.visible = false; this.rig.add(h); }
     if (t.stars) for (const a of [J.armR, J.armL]) a.add(inst(t.stars)); if (t.extra) { this.pist = [inst(t.extra), inst(t.extra)]; this.pist.forEach((p, i) => { p.position.set(0, -.33, .03); p.rotation.x = PI / 2; p.visible = false; J[i ? 'foreL' : 'foreR'].add(p); }); } if (t.hideW2) J.wL.position.set(.0, -.02, 0), J.wL.scale.setScalar(.8);
     // Spec-facing names for the seven detachable groups.
     this.parts = { headGroup: J.head, hatOrHelmet: J.hat, upperTorsoGroup: J.upper, lowerTorsoGroup: J.lower, leftArmGroup: J.armL, rightArmGroup: J.armR, primaryWeapon: J.wR, secondaryWeapon: J.wL };
@@ -100,16 +100,18 @@ export class Piece {
     if (t.sheath) for (const w of ['wR', 'wL']) { const h = STOW[this.key][w]; if (!h || (w === 'wL' && this.key !== 'wq' && this.key !== 'bq')) continue; const g = inst(t.sheath); this._hang(g, h); J[h.on].add(g); }
     if (t.bastion) {
       const b = BAST[t.bastion] ||= bastion(t.bastion); this.bast = new THREE.Group(); this.root.add(this.bast); this.chunks = b.chunks.map(c => { const g = inst(c.t); g.position.set(c.p[0], c.p[1], c.p[2]); g.rotation.y = c.p[3] || 0; this.bast.add(g); return g; });
-      this.gun = new THREE.Group(); this.gun.position.set(0, t.bastion === 'ship' ? .98 : 1.12, t.bastion === 'ship' ? .28 : .1); this.gunIn = inst(b.gun); this.gun.add(this.gunIn); this.bast.add(this.gun); this.muz = [new THREE.Object3D(), new THREE.Object3D()]; this.muz.forEach((m, i) => { m.position.set(t.bastion === 'ship' ? 0 : i ? .15 : -.15, 0, t.bastion === 'ship' ? .95 : 1.24); this.gunIn.add(m); });
+      this.gun = new THREE.Group(); this.gun.position.set(0, t.bastion === 'ship' ? .98 : 1.12, t.bastion === 'ship' ? .2 : -.12); this.gunIn = inst(b.gun); this.gun.add(this.gunIn); this.bast.add(this.gun); this.muz = [new THREE.Object3D(), new THREE.Object3D()]; this.muz.forEach((m, i) => { m.position.set(t.bastion === 'ship' ? 0 : i ? .15 : -.15, 0, t.bastion === 'ship' ? .95 : 1.24); this.gunIn.add(m); });
       this.home.set(0, t.bastion === 'ship' ? .45 : .34, t.bastion === 'ship' ? -.42 : -.34); this.rig.position.copy(this.home); this.base.visible = false;
     }
     this.root.rotation.y = color === 'w' ? PI : 0; this.facing = this.root.rotation.y; this.phase = rand(6); this.busy = false; this.apply();
     this.mark = glyphSprite(color, type); this.mark.position.y = t.bastion ? 3.3 : 2.1 * t.scale + 1.1 + (type === 'k' ? .15 : 0); this.root.add(this.mark); this.plate = standTop(color, type); this.root.add(this.plate); this.classicTile = classicTop(color, type); this.root.add(this.classicTile);
     this.hit = new THREE.Mesh(new THREE.CylinderGeometry(.6, .7, 2.2, 8), new THREE.MeshBasicMaterial({ visible: false })); this.hit.position.y = 1.1; this.hit.userData.piece = this; this.root.add(this.hit); this.muzzleO = null;
   }
+  /** Into the saddle for the board, or down on his feet for the kill-cams. */
+  mount(on) { if (!this.steed || this.up === on) return; this.up = on; this.steed.visible = on; this.j.body.scale.setScalar(on ? RIDE.man / this.t.scale : 1); if (this.stowed) this.rest = on ? this.saddled ||= structuredClone({ ...this.calm, armR: RIDE.armR, armL: RIDE.armL, foreR: RIDE.foreR, foreL: RIDE.foreL }) : this.calm; this.resetPose(); }
   /** Weapons away (true) while the board is in play, or in hand (false) for the cinematics. */
   stow(on) {
-    if (on === this.stowed) return; this.stowed = on; this.rest = on ? this.calm : this.armed;
+    if (on === this.stowed) return; this.stowed = on; this.rest = on ? (this.up && this.saddled) || this.calm : this.armed;
     for (const [w, f] of [['wR', 'foreR'], ['wL', 'foreL']]) { if (this.gone.has(w)) continue; const o = this.j[w], h = STOW[this.key][w]; if (on) { o.visible = !!h; if (h) { this.j[h.on].add(o); this._hang(o, h); } } else { if (h) this.pose[w] = h.dir.slice(); this.j[f].add(o); o.visible = true; o.position.set(0, -.33, .03); o.scale.setScalar(1); if (w === 'wL' && this.t.hideW2) o.position.set(0, -.02, 0), o.scale.setScalar(.8); } }
   }
   _hang(o, h) { const z = V3(...h.dir).normalize(), x = V3(...h.x), y = z.clone().cross(x).normalize(); x.crossVectors(y, z); o.position.set(...h.at); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); o.scale.setScalar(h.s || 1); }
@@ -120,7 +122,7 @@ export class Piece {
     if (board) { this.stow(true); if (!this.busy) this.resetPose(); } this.bare = bare;
     const flat = !!(board && classic2d);
     this.classicTile.visible = flat;
-    this.rig.visible = !flat; if (this.steed) { this.steed.visible = !!board; this.j.body.visible = !board; }
+    this.rig.visible = !flat; this.mount(!!board);
     if (this.bast) this.bast.visible = !flat;
     if (flat) {
       this.base.visible = false; this.mark.visible = false; this.plate.visible = false;
@@ -162,6 +164,7 @@ export class Piece {
     const J = this.j, has = n => !this.gone.has(n);
     J.body.position.fromArray(pose.hip); J.body.rotation.set(...pose.body);
     for (const n of ['lower', 'upper', 'head', 'armR', 'armL', 'foreR', 'foreL', 'thR', 'thL', 'shR', 'shL']) if (has(n)) J[n].rotation.set(...pose[n]);
+    if (this.up) { const s = this.t.scale; J.body.position.y += (SADDLE[0] * RIDE.horse + .07 - RIDE.man) / s; J.body.position.z += SADDLE[1] * RIDE.horse / s; for (const n of ['thR', 'thL', 'shR', 'shL']) if (has(n)) J[n].rotation.set(...RIDE[n]); }
     if (has('upper')) for (const [w, f, a] of [['wR', 'foreR', 'armR'], ['wL', 'foreL', 'armL']]) if (has(w) && has(a) && !this.stowed) this._aim(w, [a, f], pose[w]);
     if (pose.ik && !this.stowed && has('armL') && has('armR') && has('upper') && has('wR')) this._ik(pose);
   }

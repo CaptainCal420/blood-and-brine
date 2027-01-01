@@ -60,6 +60,7 @@ export class GameAudio {
       case 'whoosh': n(.26, 500, 'bandpass', .5, 1.4, 2400); break;
       case 'slice': S(pick(['slice1', 'slice2']), 1); n(.12, 6000, 'highpass', .28); n(.24, 900, 'lowpass', .5, 1, 120); s(.35, 2900, 2500, 'triangle', .04); break;
       case 'crunch': S('crunch', 1.1); for (let i = 0; i < 6; i++) this._n(t + i * .022, .03, rand(1200, 3600), 'bandpass', .4 * v, undefined, 5); s(.14, 150, 50, 'sine', .5); break;
+      case 'scream_wq': case 'scream_bq': if (!S(name, .9)) s(.6, 980, 420, 'sawtooth', .1); break;
       case 'scream': if (!S(pick(['scream1', 'scream2']), .75, o.r || 1)) s(.6, 720, 260, 'sawtooth', .12); break;
       case 'pistol': n(.14, 2400, 'lowpass', 1, .6, 300); n(.03, 6000, 'highpass', .6); s(.2, 190, 45, 'sine', .8); this._n(t, .5, 900, 'lowpass', .3 * v, this.verb); break;
       case 'magnum': n(.2, 3000, 'lowpass', 1.2, .6, 200); s(.32, 160, 32, 'sine', 1.1); this._n(t, .7, 700, 'lowpass', .5 * v, this.verb); break;

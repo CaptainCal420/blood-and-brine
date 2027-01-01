@@ -11,12 +11,12 @@ import { Net } from './net.js?v=15';
 import { Rival, CALICO } from './rival.js?v=9';
 import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js';
 import { VFX } from './vfx.js?v=2';
-import { World } from './world.js?v=5';
-import { GameAudio } from './audio.js';
-import { Piece, Gibs } from './pieces.js?v=6';
-import { Antics } from './antics.js';
+import { World } from './world.js?v=6';
+import { GameAudio } from './audio.js?v=2';
+import { Piece, Gibs } from './pieces.js?v=7';
+import { Antics } from './antics.js?v=2';
 import { Board2D } from './board2d.js?v=6';
-import { Director, EXECUTIONS } from './cutscenes.js?v=2';
+import { Director, EXECUTIONS } from './cutscenes.js?v=3';
 import { Endings, ENDINGS } from './endings.js';
 
 const $ = s => document.getElementById(s), VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, GL = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }, V = '\uFE0E';
@@ -117,7 +117,7 @@ class Game {
     this.audio = new GameAudio(); this.vfx = new VFX(this.scene); this.world = new World(this.scene, this.vfx, this.audio, R); this.gibs = new Gibs(this.scene, this.vfx); this.world.gibs = this.gibs; this.gibs.onWater = b => this.world.feed(b); this.gibs.onThud = (b, h) => { const v = clamp(h / 12, .12, .8); b.flesh ? (this.audio.sfx('splat', { v: v * .8 }), this.audio.sfx('thud', { v })) : this.audio.sfx(b.sphere ? 'slam' : 'clatter', { v }); };
     this.pieces = []; this.chess = new Chess(); this.engine = new Engine(); this.mode = 'w'; this.level = 2; this.busy = false; this.sel = null; this.started = false; this.epoch = 0; this.kills = { w: [], b: [] }; this.over = false; this.markMode = 'head';
     this.dir = new Director({ scene: this.scene, camera: this.camera, controls: c, vfx: this.vfx, world: this.world, audio: this.audio, gibs: this.gibs, pieces: () => this.pieces, marks: v => { this.marks(v); }, ui: { killcam: (on, t, A, Vv) => this.killcam(on, t, A, Vv), hit: () => { const h = $('hitflash'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); this.punch = 1; } } });
-    this.endings = new Endings(this.dir); this.antics = new Antics();
+    this.endings = new Endings(this.dir); this.antics = new Antics(); this.antics.vfx = this.vfx; this.antics.audio = this.audio;
     this.punch = 0; this.board2d = new Board2D(this); this._post(); this._highlights(); this._input(); this._hud(); this.net = new Net(this); this.rival = new Rival(this); this.view(this.mode, true); this.setup(); addEventListener('resize', () => this.resize()); this.resize(); this.warm(); this.clock = performance.now(); this.fps = 60; R.setAnimationLoop(() => this.frame()); this.engine.ready.then(ok => { const g = $('go'); g.disabled = false; g.textContent = this.net.goText || 'Draw blades'; if (!ok) $('status').textContent = 'Stockfish blocked by this browser. Using a simple backup opponent.'; });
   }
   /** Compile every effect shader up front so the first kill does not stutter. */
@@ -159,6 +159,8 @@ class Game {
     const shaft = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, .065, 8), m), head = new THREE.Mesh(new THREE.ConeGeometry(.24, .6, 14), m);
     head.position.copy(end).addScaledVector(dir, .25); head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); shaft.onBeforeRender = () => { m.opacity = .78 + .2 * Math.sin(performance.now() / 260); }; g.add(shaft, head); g.renderOrder = 5; g.arrow = true; this.hl.add(g);
   }
+  /** Late in the game, in check, or well behind: when the pirate king lights up. */
+  trouble() { const c = this.chess; if (!this.started || this.over) return false; let w = 0, b = 0, heavy = 0; for (const r of c.board()) for (const s of r) if (s) { const v = VAL[s.type]; s.color === 'w' ? w += v : b += v; if (s.type !== 'p') heavy += v; } return heavy <= 20 || b - w >= 3 || (c.turn() === 'w' && c.inCheck()); }
   /** A run of gold ripples along a move, like a boat's wake. */
   wake(m) { const a = sqToPos(m.from), b = sqToPos(m.to), ep = this.epoch; for (let i = 0; i <= 5; i++) setTimeout(() => { if (ep === this.epoch) this.vfx.ring(a.clone().lerp(b, i / 5).setY(.08), 0xffc44a, i === 5 ? 2.2 : .9, i === 5 ? .65 : .45); }, i * 60); }
   /** A medal that pops up over the piece that just moved, then floats away. */
@@ -253,7 +255,7 @@ class Game {
     const now = performance.now(), raw = (now - this.clock) / 1000, r = Math.min(.05, raw); this.clock = now; this.tick(r); const film = this.dir.active && !this.dir.skipping && this.dir.speedMode === 'cinematic' && this.quality !== 'low', u = this.dof.uniforms; u.uA.value += ((film ? 1 : 0) - u.uA.value) * Math.min(1, r * (film ? 5 : 9)); this.dof.enabled = u.uA.value > .02; if (this.dof.enabled) { u.uF.value += ((this.dir.focus || 4) - u.uF.value) * Math.min(1, r * 7); u.uR.value.set(innerWidth, innerHeight); } this.composer.render(r); this.frames = (this.frames || 0) + 1; this.fps += (1 / Math.max(raw, .001) - this.fps) * .04;
     if (this.started && this.frames % 180 === 0 && !document.hidden) { if (this.fps < 34 && (this.scale || 1) > .6) { this.scale = (this.scale || 1) * .85; const m = this.moved; this.moved = true; this.resize(); this.moved = m; } }
   }
-  tick(r) { this._free(r); if (!this.dir.active) this.controls.update(); if (this.homeOn !== !!this.moved) document.body.classList.toggle('roam', this.homeOn = !!this.moved); const dt = this.dir.update(r); this.gibs.update(dt); this.world.update(dt, r); const c = this.camera.position, g = this.controls.target, yaw = Math.atan2(c.x - g.x, c.z - g.z); for (const p of this.pieces) { p.idle(this.vfx.t); p.turnPlate(yaw); const q = p.pos, y = p.mark.position.y * p.root.scale.y; p.mark.material.opacity = clamp((Math.hypot(c.x - q.x, c.y - y, c.z - q.z) - 2.5) / 2.5, 0, 1); } this.antics.tick(this.vfx.t, this.pieces, c, this.dir.active || this.endings.on, this.sel && this.at(this.sel)); this.endings.update(dt); this.dir.applyCam(r); this.punch = Math.max(0, this.punch - r * 3); this.fx.uniforms.uP.value = this.punch * this.punch; this.fx.uniforms.uT.value = now_(); this.hm.cap.opacity = .7 + .3 * Math.sin(performance.now() * .007); this.vfx.update(dt, innerHeight * this.pr * .5 / Math.tan(this.camera.fov * Math.PI / 360)); }
+  tick(r) { this._free(r); if (!this.dir.active) this.controls.update(); if (this.homeOn !== !!this.moved) document.body.classList.toggle('roam', this.homeOn = !!this.moved); const dt = this.dir.update(r); this.gibs.update(dt); this.world.update(dt, r); const c = this.camera.position, g = this.controls.target, yaw = Math.atan2(c.x - g.x, c.z - g.z); for (const p of this.pieces) { p.idle(this.vfx.t); p.turnPlate(yaw); const q = p.pos, y = p.mark.position.y * p.root.scale.y; p.mark.material.opacity = clamp((Math.hypot(c.x - q.x, c.y - y, c.z - q.z) - 2.5) / 2.5, 0, 1); } this.antics.tick(this.vfx.t, this.pieces, c, this.dir.active || this.endings.on, this.sel && this.at(this.sel), () => this.trouble()); this.endings.update(dt); this.dir.applyCam(r); this.punch = Math.max(0, this.punch - r * 3); this.fx.uniforms.uP.value = this.punch * this.punch; this.fx.uniforms.uT.value = now_(); this.hm.cap.opacity = .7 + .3 * Math.sin(performance.now() * .007); this.vfx.update(dt, innerHeight * this.pr * .5 / Math.tan(this.camera.fov * Math.PI / 360)); }
 }
 const now_ = () => performance.now() * .001 % 100;
 const game = new Game(); window.BB = game;

@@ -1,15 +1,42 @@
 // What the pawns get up to while nobody is looking: the deckhands slack off, the marines keep up appearances. One of each crew at a time.
 import * as THREE from 'three';
 import { V3, rand, clamp } from './util.js';
-import { Part, inst, C } from './models.js';
+import { Part, inst, C, cyl, sph, tor } from './models.js';
 const PI = Math.PI, st = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, hold = (a, b, c, d, x) => st(a, b, x) * (1 - st(c, d, x)), DOWN = V3(0, -1, 0), UP = V3(0, 1, 0), lathe = (p, n = 18) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), n);
 const MAKE = {
   rum: () => new Part().add(lathe([[0, -.13], [.07, -.13], [.078, -.1], [.078, .05], [.05, .1], [.026, .13], [.024, .22], [.034, .225], [.034, .25], [0, .25]]), 0x2f6b2a, 's').add(new THREE.CylinderGeometry(.08, .08, .09, 18, 1, true), 0xe8d6a8, 'm', [0, -.03, 0]),
   watch: () => new Part().add(new THREE.CylinderGeometry(.07, .07, .022, 24), C.gold, 's', [0, .03, .03], [1.1, 0, 0]).add(new THREE.CylinderGeometry(.056, .056, .026, 24), 0xfbf6e6, 'm', [0, .032, .033], [1.1, 0, 0]),
+  cigar: () => new Part().add(cyl(.021, .019, .2, 12), 0x5a3216, 'm', [0, .02, 0]).add(cyl(.0225, .0225, .025, 12), C.gold, 's', [0, -.03, 0]).add(cyl(.02, .021, .025, 12), 0x8c8680, 'm', [0, .13, 0]).add(sph(.0195, 10, 8), new THREE.Color(5, 1.1, .1), 'g', [0, .143, 0]),
+  mirror: () => new Part().add(cyl(.018, .024, .16, 12), C.gold, 's', [0, .02, 0]).add(cyl(.095, .095, .016, 28), C.gold, 's', [0, .19, 0], [PI / 2, 0, 0]).add(cyl(.08, .08, .02, 28), 0xdfeaf2, 's', [0, .19, 0], [PI / 2, 0, 0]),
+  dagger: () => new Part().add(new THREE.ConeGeometry(.02, .24, 4), 0xc8d0d4, 's', [0, .17, 0], [0, .6, 0], [1, 1, .4]).add(cyl(.016, .016, .1, 10), C.burg, 'k', [0, 0, 0]).add(cyl(.01, .01, .1, 8), C.gold, 's', [0, .05, 0], [0, 0, PI / 2]).add(sph(.02), C.gold, 's', [0, -.055, 0]),
+  pistol: () => new Part().add(cyl(.018, .022, .28, 12), C.gold, 's', [0, .17, 0]).add(cyl(.026, .02, .03, 12), C.gold, 's', [0, .31, 0]).add(new THREE.SphereGeometry(.032, 12, 8), C.walnut, 'k', [0, .02, -.02], [0, 0, 0], [.8, 2.2, 1]).add(tor(.026, .006), C.gold, 's', [0, .03, .03], [0, PI / 2, 0]),
+  cup: () => new Part().add(lathe([[0, -.02], [.03, -.018], [.05, .01], [.062, .05], [.058, .05], [.045, .012], [0, 0]]), 0xffffff, 's').add(tor(.061, .005, PI * 2, 24), C.gold, 's', [0, .05, 0], [PI / 2, 0, 0]).add(tor(.022, .006), 0xffffff, 's', [.07, .02, 0]).add(cyl(.052, .052, .004, 18), 0x6a3212, 's', [0, .038, 0]),
+  fan: () => { const q = new Part(); for (let i = 0; i < 11; i++) { const a = (i / 10 - .5) * 2.3; q.add(new THREE.BoxGeometry(.044, .2, .005), i % 2 ? 0xf6f0e0 : 0xb5121f, 'm', [Math.sin(a) * .13, Math.cos(a) * .13, i * .0015], [0, 0, -a]).add(cyl(.005, .005, .24, 6), C.gold, 's', [Math.sin(a) * .12, Math.cos(a) * .12, .004 + i * .0015], [0, 0, -a]); } return q; },
   hanky: () => new Part().add(new THREE.SphereGeometry(.07, 12, 8), 0xffffff, 'm', [0, .02, .03], [0, 0, .3], [1, .5, .9]).add(new THREE.ConeGeometry(.075, .15, 7), 0xf4f4f4, 'm', [0, -.07, .03])
 }, TPL = {};
 /** k: 0 to 1 through the act. a.hand(side, x, y, z, weight, elbow): R is the figure's right; a.head(nod, turn, tilt). Space is the chest's: shoulders y .52, nose y .88 z .2, hips y 0. */
 export const ACTS = {
+  // Captain Calico: the worse it gets, the less he cares
+  wk: { cigar: { s: 8.5, turn: 1, prop: 'cigar', f(k, a) {
+    const g = hold(.05, .14, .88, .97, k), d1 = hold(.16, .21, .34, .39, k), d2 = hold(.56, .61, .7, .75, k), d = d1 + d2, out = hold(.4, .43, .5, .55, k) + hold(.76, .79, .84, .88, k), tap = hold(.5, .52, .54, .56, k);
+    a.hand('R', -.27, .5 - tap * .05, .33, g * (1 - d), [-1, -.7, 0]); a.hand('R', -.05, .8, .37, d, [-1, -.5, .2]); a.hold('R', V3(-.5, .45, .7).lerp(V3(.05, .1, 1), d), g); a.head(-.1 * d - .34 * out, .3 * hold(.42, .5, .55, .6, k), .07 * g); a.J.upper.rotation.x -= .07 * g; a.J.lower.rotation.z = .05 * g; a.legs(.03 * g, .05 * g);
+    if (g > .9) a.puff('tip', k, .035, { size: .09, a: .3, sp: .05, rise: .35, life: 1.1 }); if (out > .6) a.puff('mouth', k, .006, { size: .2, a: .42, sp: .12, rise: .25, life: 1.9, fwd: 1.1 }); } } },
+  // Bloody Anne: knows exactly how good she looks
+  wq: {
+    flip: { s: 4, turn: 1, f(k, a) { const g = hold(.1, .22, .5, .62, k), f = hold(.44, .5, .6, .76, k), h = hold(.1, .25, .82, .95, k); a.hand('R', -.22 - .16 * f, .84 + .06 * f, .08 - .14 * f, g + f * .5, [-1, -.1, .1]); a.head(-.24 * f, .5 * f - .16 * g, .2 * g - .26 * f); a.sass(h, .13); } },
+    kiss: { s: 4.4, turn: 1, f(k, a) { const g = hold(.1, .22, .44, .5, k), o = hold(.46, .54, .76, .9, k); if (k > .45) a.say('q_kiss'); a.hand('R', -.03, .8, .3, g, [-1, -.4, .2]); a.hand('R', -.12, .68, .6, o, [-1, -.7, 0]); a.head(-.05 * g + .06 * o, .1 * o, .14 * (g + o)); a.sass(hold(.1, .25, .82, .95, k), .12); if (o > .5) a.puff('mouth', k, .03, { size: .1, a: .5, sp: .06, rise: .12, life: 1.2, fwd: 1.5, col: [.95, .12, .28] }); } },
+    nails: { s: 5.6, turn: 1, prop: 'dagger', f(k, a) { const g = hold(.08, .2, .62, .72, k), w = Math.sin(k * 85) * g, b = hold(.62, .7, .84, .93, k); a.hand('L', .07, .5 + .1 * b, .4, Math.max(g, b), [1, -.8, 0]); a.hand('R', -.09 + w * .02, .5 + w * .012, .36, g, [-1, -.8, 0]); a.hold('R', V3(.9, .45, .25), g); a.head(.24 * g - .04 * b, .12 * g + .18 * b, .1 * g - .1 * b); a.sass(Math.max(g, b), .13); } },
+    smoke: { s: 4.8, turn: 1, prop: 'pistol', f(k, a) { const g = hold(.08, .2, .84, .94, k), u = hold(.28, .36, .6, .66, k); a.hand('R', -.24, .46, .34, g * (1 - u), [-1, -.7, 0]); a.hand('R', -.06, .52, .36, u, [-1, -.8, 0]); a.hold('R', V3(0, 1, .12), g); a.head(.1 * u - .08 * hold(.66, .72, .84, .92, k), .28 * hold(.66, .72, .84, .92, k), .1 * g); a.sass(g, .12); if (u > .8) a.puff('mouth', k, .02, { size: .12, a: .35, sp: .08, rise: .3, life: 1.1, fwd: .5 }); } },
+    mirror: { s: 5.4, turn: 1, prop: 'mirror', f(k, a) { const g = hold(.08, .2, .84, .94, k), t = hold(.34, .42, .6, .7, k), y = hold(.72, .76, .82, .88, k); a.hand('L', .1, .58, .44, g, [1, -.8, 0]); a.hold('L', V3(.05, 1, 0), g); a.hand('R', -.16, .96, .16, t, [-1, 0, .1]); a.head(.05 * g - .1 * y, .22 * g - .4 * t * Math.sin(k * 20) * .5, .12 * t - .14 * y); a.sass(g, .12); } }
+  },
+  // the Queen of England: nothing below the elbow moves without permission
+  bq: {
+    wave: { s: 5, turn: .6, f(k, a) { const g = hold(.1, .22, .8, .92, k); a.hand('R', -.3, .82, .2, g, [-1, -.5, 0]); a.J.foreR.rotateY(Math.sin(k * 42) * .65 * g); a.head(-.03 * g, .22 * Math.sin(k * 7) * g, .05 * g); } },
+    tea: { s: 6.2, turn: .6, prop: 'cup', f(k, a) { const g = hold(.06, .18, .84, .95, k), s = hold(.3, .4, .56, .66, k); if (k > .68) a.say('e_tea'); a.hand('R', -.12, .44, .34, g * (1 - s), [-1, -.8, 0]); a.hand('R', -.05, .76, .31, s, [-1, -.5, .1]); a.hold('R', V3(0, 1, -.35 * s), g); a.head(-.1 * s, .12 * hold(.68, .74, .82, .9, k), 0); } },
+    fan: { s: 5.2, turn: .6, prop: 'fan', f(k, a) { const g = hold(.08, .2, .84, .94, k), w = Math.sin(k * 55) * g; a.hand('R', -.14, .56, .3, g, [-1, -.8, 0]); a.hold('R', V3(.1 + w * .14, 1, .12 + w * .2), g); a.head(-.1 * g, .2 * g, .04 * g); } },
+    crown: { s: 4.4, turn: .6, f(k, a) { const g = hold(.12, .26, .72, .86, k), w = Math.sin(k * 26) * hold(.28, .32, .56, .62, k); a.hand('R', -.16, 1.06, .1, g, [-1, 0, .2]); a.hand('L', .16, 1.06, .1, g, [1, 0, .2]); if (a.J.hat) a.J.hat.rotation.z = w * .05; a.head(-.06 * hold(.7, .78, .86, .94, k), 0, 0); } },
+    nod: { s: 4.2, turn: .6, f(k, a) { const g = hold(.14, .32, .56, .76, k); a.hand('R', -.3, .05, .16, hold(.1, .22, .76, .9, k), [-1, 0, -.3]); a.hand('L', .3, .05, .16, hold(.1, .22, .76, .9, k), [1, 0, -.3]); a.J.upper.rotation.x += .1 * g; a.J.body.position.y -= .05 * g; a.head(.26 * g, 0, 0); } }
+  },
   w: {
     nose: { s: 5.2, turn: 1, f(k, a) { const dig = hold(.1, .2, .56, .62, k), look = hold(.58, .66, .8, .85, k), w = Math.sin(k * 90) * dig; a.hand('R', -.035 + w * .012, .845 + w * .01, .31, dig, [-1, -.5, .2]); a.hand('R', -.1, .62, .42, look + hold(.84, .86, .9, .96, k) * .7, [-1, -.6, 0]); a.head(-.12 * dig + .3 * look, -.1 * look, .2 * dig + w * .05); if (k > .84) a.head(0, .25 * hold(.84, .87, .92, .98, k), 0); } },
     crotch: { s: 4, turn: 1, f(k, a) { const g = hold(.12, .24, .76, .88, k), j = Math.max(0, Math.sin((k - .28) * 32)) * hold(.28, .32, .68, .72, k); a.hand('R', -.05, -.1 + j * .07, .24, g, [-1, 0, -.3]); a.hand('L', .24, .0, .1, g * .9, [1, .1, -.5]); a.legs(.16 * g + .05 * j, j * .2); a.J.upper.rotation.x -= .1 * g; a.J.lower.rotation.x -= .12 * j; a.head(.3 * hold(.12, .22, .42, .5, k) - .12 * hold(.5, .6, .8, .9, k), 0, .12 * g); } },
@@ -28,7 +55,7 @@ export const ACTS = {
 };
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion();
 class Act {
-  constructor(P, name, t, yaw) { this.P = P; this.J = P.j; this.name = name; this.def = ACTS[P.color][name]; this.t0 = t; this.yaw = yaw; this.at = { R: V3(), L: V3() }; if (this.def.prop) { this.prop = inst(TPL[this.def.prop] ||= MAKE[this.def.prop]().tpl()); this.prop.visible = false; P.j.upper.add(this.prop); } }
+  constructor(P, name, t, yaw, vfx) { this.P = P; this.J = P.j; this.name = name; this.vfx = vfx; this.hat0 = P.j.hat.rotation.z; this.def = ACTS[P.type === 'p' ? P.color : P.key][name]; this.t0 = t; this.yaw = yaw; this.at = { R: V3(), L: V3() }; if (this.def.prop) { this.prop = inst(TPL[this.def.prop] ||= MAKE[this.def.prop]().tpl()); this.prop.visible = false; P.j.upper.add(this.prop); } }
   /** Draw the act k of the way through, on top of the resting pose. False once it is over. */
   draw(t) {
     const P = this.P, J = this.J, k = (t - this.t0) / this.def.s; if (k >= 1 || k < 0) return false; P.apply(); J.head.rotation.x = J.head.rotation.y = 0;
@@ -36,6 +63,12 @@ class Act {
     this.def.f(k, this); return true;
   }
   head(nod, turn, tilt) { const r = this.J.head.rotation; r.x += nod; r.y += turn; r.z += tilt; }
+  /** A few words, once an act, and only when nobody has spoken lately. */
+  say(n) { if (this.said) return; this.said = true; this.audio && this.audio.say(n); }
+  /** Weight on one hip. */
+  sass(w, r) { const J = this.J; J.lower.rotation.z += r * w; J.upper.rotation.z -= r * .7 * w; J.lower.position.x = .035 * w; J.thL.rotation.z += .1 * w; J.shL.rotation.x += .25 * w; J.thL.rotation.x -= .18 * w; }
+  /** Smoke from the lips, or off the end of what is being held, every so much of the act. */
+  puff(from, k, every, o) { if (!this.vfx || Math.floor(k / every) === this['n_' + from]) return; this['n_' + from] = Math.floor(k / every); const h = from === 'tip' ? this.prop : this.J.head; h.updateWorldMatrix(true, false); const p = (from === 'tip' ? V3(0, .15, 0) : V3(0, .17, .26)).applyMatrix4(h.matrixWorld), d = V3(0, 0, 1).transformDirection(this.J.head.matrixWorld); this.vfx.puff(p, 1, { col: [.42, .41, .4], r: .01, grow: 1.5, ...o, dir: o.fwd ? d.multiplyScalar(o.fwd) : null }); }
   legs(wide, bend) { const J = this.J; J.thR.rotation.z -= wide; J.thL.rotation.z += wide; J.thR.rotation.x -= bend * .5; J.thL.rotation.x -= bend * .5; J.shR.rotation.x += bend; J.shL.rotation.x += bend; }
   /** Two-bone reach: the hand goes w of the way to a point on or near the body. */
   hand(s, x, y, z, w, pole) {
@@ -44,18 +77,19 @@ class Act {
   }
   /** Keep the prop in a hand, its top pointing along dir. */
   hold(s, dir, w) { const A = this.J['arm' + s], F = this.J['fore' + s], p = this.prop; p.visible = w > .15; p.scale.setScalar(clamp(w * 1.6, .01, 1)); p.position.set(0, -.34, .02).applyQuaternion(F.quaternion).add(V3(0, -.3, 0)).applyQuaternion(A.quaternion).add(A.position); p.quaternion.setFromUnitVectors(UP, dir.clone().normalize()); }
-  end() { if (this.prop) this.prop.removeFromParent(); this.P.apply(); }
+  end() { if (this.prop) this.prop.removeFromParent(); this.J.lower.position.x = 0; this.J.hat.rotation.z = this.hat0; this.P.apply(); }
 }
 export class Antics {
-  constructor() { this.on = { w: null, b: null }; this.next = { w: 3, b: 6 }; this.bag = { w: [], b: [] }; this.last = {}; }
-  ready(p) { return p.type === 'p' && !p.dead && !p.busy && p.stowed && p.rig.visible; }
-  start(p, name, t, yaw) { this.on[p.color]?.end(); return this.on[p.color] = new Act(p, name, t, yaw); }
-  /** Every frame, after the pieces breathe. quiet: a kill-cam or an ending is playing. */
-  tick(t, pieces, cam, quiet, keep) {
-    for (const c of ['w', 'b']) {
-      const a = this.on[c]; if (a) { if (quiet || a.P === keep || !this.ready(a.P) || !pieces.includes(a.P) || !a.draw(t)) { a.end(); this.on[c] = null; this.next[c] = t + rand(3, 8); } continue; }
-      if (quiet || t < this.next[c]) continue; const L = pieces.filter(p => p.color === c && p !== keep && this.ready(p)), M = L.length > 1 ? L.filter(p => p !== this.last[c]) : L, p = M[Math.floor(Math.random() * M.length)]; if (!p) { this.next[c] = t + 4; continue; }
-      if (!this.bag[c].length) this.bag[c] = Object.keys(ACTS[c]).sort(() => Math.random() - .5); this.last[c] = p; this.start(p, this.bag[c].pop(), t, Math.atan2(cam.x - p.pos.x, cam.z - p.pos.z));
+  constructor() { this.on = { w: null, b: null, r: null, k: null }; this.next = { w: 4, b: 8, r: 6, k: 0 }; this.bag = { w: [], b: [], wq: [], bq: [], wk: [] }; this.last = {}; this.vfx = null; }
+  slot(p) { return p.type === 'p' ? p.color : p.type === 'k' ? 'k' : 'r'; }
+  ready(p) { return !p.dead && !p.busy && p.stowed && p.rig.visible; }
+  start(p, name, t, yaw) { const s = this.slot(p); this.on[s]?.end(); const a = this.on[s] = new Act(p, name, t, yaw, this.vfx); a.audio = this.audio; return a; }
+  /** Every frame, after the pieces breathe. quiet: a kill-cam or an ending is playing. trouble(): is it late in the game, or is the pirate king in a tight spot? */
+  tick(t, pieces, cam, quiet, keep, trouble = () => false) {
+    for (const c of ['w', 'b', 'r', 'k']) {
+      const a = this.on[c]; if (a) { if (quiet || a.P === keep || !this.ready(a.P) || !pieces.includes(a.P) || !a.draw(t)) { a.end(); this.on[c] = null; this.next[c] = t + (c === 'k' ? rand(9, 20) : c === 'r' ? rand(7, 14) : rand(4, 10)); } continue; }
+      if (quiet || t < this.next[c]) continue; if (c === 'k' && !trouble()) { this.next[c] = t + 1; continue; } const mine = c === 'k' ? p => p.key === 'wk' : c === 'r' ? p => p.type === 'q' : p => p.type === 'p' && p.color === c, L = pieces.filter(p => mine(p) && p !== keep && this.ready(p)), M = L.length > 1 ? L.filter(p => p !== this.last[c]) : L, p = M[Math.floor(Math.random() * M.length)]; if (!p) { this.next[c] = t + 4; continue; }
+      const set = p.type === 'p' ? c : p.key; if (!this.bag[set].length) this.bag[set] = Object.keys(ACTS[set]).sort(() => Math.random() - .5); this.last[c] = p; this.start(p, this.bag[set].pop(), t, Math.atan2(cam.x - p.pos.x, cam.z - p.pos.z));
     }
   }
 }
