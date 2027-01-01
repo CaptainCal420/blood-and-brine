@@ -88,7 +88,7 @@ export class Rival {
     return !!h;
   }
   begin() {
-    this.bests = 0; this.study = document.querySelector('[name=mode]:checked').value !== 'three'; if (this.study) $('rv-coach').checked = true; // studying without the coach would be just playing
+    this.bests = 0; this.nudge = null; this.study = document.querySelector('[name=mode]:checked').value !== 'three'; if (this.study) $('rv-coach').checked = true; // studying without the coach would be just playing
     $('rv-back').textContent = this.study ? 'Rewind' : 'Take it back'; this.turnAt = performance.now(); this.nagged = false;
     this.backs = this.study ? Infinity : 3; this.used = 0; this.asked = 0; this.last = null; this.localMoments = []; this.clue = this.missed = this.cheer = this.pause = null; this.streak = 0;
     this.settle(false); this.hush(); this.panel();
@@ -187,7 +187,7 @@ export class Rival {
 
       const floor = this.study && $('rv-coach').checked ? 85 : 190, offering = loss >= floor && bestMoveObj && $('rv-coach').checked && this.backs > 0, told = await this.verdict(loss, null, offering, bestUci);
       if (ep !== this.g.epoch) return false;
-      await this.found(!told && bestUci && last.from + last.to + (last.promotion || '') === bestUci ? 'best' : null);
+      await this.found(!told && bestUci && last.from + last.to + (last.promotion || '') === bestUci ? 'best' : !told && loss <= 15 && (last.captured || /[+]|^O-O/.test(last.san)) ? 'good' : null);
       if (ep !== this.g.epoch) return false;
       const second = this.second; this.second = '';
       if (second && await this.askBack(second, this.only(bestUci), bestUci, ep) !== false) return false;
@@ -206,6 +206,8 @@ export class Rival {
         const tip = `Careful, captain—${mvWords(bestMoveObj)} was stronger there${replyObj?.captured ? `, since ${mvWords(replyObj)} now targets ${replyObj.to}` : ' to keep active pressure'}.`;
         this.localMoments.push({ fen: fenBefore, played: last.from + last.to, best: bestUci, text: `Move ${Math.ceil(hist.length / 2)} (Mistake). You played ${mvWords(last)}. ${tip}` });
         this.browserSay(tip);
+      } else if ($('rv-coach').checked && this.bests && last.from + last.to === bestUci.slice(0, 4)) {
+        this.browserSay(`${['Best move on the board, damn you.', 'Spot on, you clever sod.', "I'd have played that myself."][this.bests % 3]} ${mvWords(last)[0].toUpperCase()}${mvWords(last).slice(1)}.`);
       } else if ($('rv-coach').checked && loss <= 15 && (last.captured || last.san.includes('+') || last.san.startsWith('O-O'))) {
         this.browserSay(`Aye, proper chess—${mvWords(last)} keeps the pressure right on.`);
       }
@@ -293,6 +295,7 @@ export class Rival {
   async found(best) {
     if (!best || !$('rv-coach').checked) { if (!best) this.bests = 0; return; }
     const h = this.g.chess.history({ verbose: true }), m = h[h.length - 1], only = best === 'only'; if (!m) return;
+    if (best === 'good') { this.show('near', 'Good move!', 'Not the very best, but strong', m.to); this.cheer = null; return new Promise(r => setTimeout(r, 600)); }
     this.bests = (this.bests || 0) + 1;
     this.show(only ? 'big' : 'got', only ? 'Brilliant!' : 'Best move!', this.bests > 1 ? `${this.bests} in a row, no hints` : only ? 'The only good move there, and you found it' : 'You found it yourself', m.to);
     this.cheer = null; await new Promise(r => setTimeout(r, only ? 1300 : 800)); // a moment to enjoy it
@@ -310,6 +313,7 @@ export class Rival {
   show(kind, title, line, sq) {
     const el = $('props'), b = document.createElement('b'), good = !/miss|bad|blunder/.test(kind), g = this.g;
     b.textContent = title; el.replaceChildren(b, line); el.className = kind; void el.offsetWidth; el.classList.add('on');
+    const medal = { big: ['★', '#d99a1c'], got: ['★', '#d99a1c'], near: ['✓', '#3c9a4b'], bad: ['?', '#d8652b'], blunder: ['??', '#c0202c'] }[kind]; if (sq && medal) g.badge(sq, title === 'Brilliant!' ? '!!' : medal[0], medal[1]);
     if (good) {
       $('rv').classList.add('props'); setTimeout(() => $('rv').classList.remove('props'), 2200);
       const p = sq && g.at(sq); if (p) g.vfx.props(p.pos.clone(), kind === 'big');
@@ -336,11 +340,17 @@ export class Rival {
   moved() { if (this.off) return; this.turnAt = performance.now(); this.nagged = false; this.panel(); if (this.on) this.judging = this.judge(); const a = this.after; this.after = null; if (a) a.then(r => this.play(r)); }
   async hint() {
     if (!this.on || !this.g.human() || this.g.over) return;
-    this.asked++; this.turnAt = performance.now();
+    this.turnAt = performance.now();
+    if (!this.study && this.nudge?.fen === this.g.chess.fen()) { // a fight: the clue again, never the move itself
+      const text = `${this.nudge.text} That's all you get in a fight.`; this.text(text); return this.up ? this.talk({ kind: 'say', text }) : this.browserSay(text);
+    }
+    this.asked = this.study ? this.asked + 1 : 1;
     const n = this.uci().length;
     const r = await this.ask('/hint', { moves: this.uci(), you: this.g.mode, asked: this.asked }, this.up ? 15000 : 2000);
     if (n !== this.uci().length) return;
     if (r && r.text) {
+      if (!this.study) r.text = r.text.replace(/\s*\(ask again[^)]*\)/i, '').replace(/\s*Ask again[^.]*\./i, '');
+      this.nudge = { fen: this.g.chess.fen(), text: r.text };
       this.text(r.text);
       this.talk({ kind: 'say', text: r.text });
       // An older voice assistant does not name its move on the first clue, so ask it quietly for the full answer.
@@ -358,7 +368,7 @@ export class Rival {
     this.keep(this.asked, got.move);
     if (this.asked === 1) {
       const idea = m.captured ? `One of my pieces on ${m.to} can be won or traded favorably.` : m.san.startsWith('O-O') ? 'Your king is still in the center—castle to safety and wake your rook.' : `Look for an active developing or centralizing move with your ${PN[m.piece]}.`;
-      this.browserSay(`${idea} Focus on your ${PN[m.piece]} (click Hint again for the exact square).`);
+      const say = `${idea} Focus on your ${PN[m.piece]}${this.study ? ' (click Hint again for the exact square)' : ''}.`; this.nudge = { fen: ch.fen(), text: say }; this.browserSay(say);
     } else {
       this.g.marksRv = { good: [m.from, m.to] }; this.g.paint();
       this.browserSay(`Play ${mvWords(m)} — puts your ${PN[m.piece]} on its strongest square and seizes the initiative.`);

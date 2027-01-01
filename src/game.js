@@ -8,14 +8,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Chess } from 'chess.js';
 import { Net } from './net.js?v=15';
-import { Rival, CALICO } from './rival.js?v=7';
+import { Rival, CALICO } from './rival.js?v=8';
 import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js';
 import { VFX } from './vfx.js?v=2';
 import { World } from './world.js?v=5';
 import { GameAudio } from './audio.js';
-import { Piece, Gibs } from './pieces.js?v=5';
+import { Piece, Gibs } from './pieces.js?v=6';
 import { Board2D } from './board2d.js?v=6';
-import { Director, EXECUTIONS } from './cutscenes.js';
+import { Director, EXECUTIONS } from './cutscenes.js?v=2';
 import { Endings, ENDINGS } from './endings.js';
 
 const $ = s => document.getElementById(s), VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, GL = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }, V = '\uFE0E';
@@ -157,6 +157,14 @@ class Game {
     const pts = Array.from({ length: 25 }, (_, i) => c.getPoint(i / 24 * stop)), m = this.arrowMat ||= new THREE.MeshBasicMaterial({ color: new THREE.Color(.35, 1.5, .45), transparent: true, opacity: .9, depthWrite: false });
     const shaft = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, .065, 8), m), head = new THREE.Mesh(new THREE.ConeGeometry(.24, .6, 14), m);
     head.position.copy(end).addScaledVector(dir, .25); head.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); shaft.onBeforeRender = () => { m.opacity = .78 + .2 * Math.sin(performance.now() / 260); }; g.add(shaft, head); g.renderOrder = 5; g.arrow = true; this.hl.add(g);
+  }
+  /** A medal that pops up over the piece that just moved, then floats away. */
+  badge(sq, glyph, color) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), p = sqToPos(sq), t0 = performance.now(); c.width = c.height = 128;
+    x.beginPath(); x.arc(64, 64, 54, 0, 7); x.fillStyle = color; x.fill(); x.lineWidth = 8; x.strokeStyle = '#fff6dc'; x.stroke(); x.fillStyle = '#fff'; x.font = `700 ${glyph.length > 1 ? 66 : 78}px Oswald,sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.shadowColor = '#0008'; x.shadowBlur = 6; x.fillText(glyph, 64, 70);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, toneMapped: false })); m.renderOrder = 9; m.frustumCulled = false; this.scene.add(m);
+    const pose = () => { const k = Math.min(1, (performance.now() - t0) / 1900), pop = k < .12 ? k / .12 * 1.25 : 1.25 - .25 * Math.min(1, (k - .12) / .1); m.scale.setScalar(Math.max(.01, 1.05 * pop)); m.position.set(p.x + .55, 2.1 + k * .7, p.z); m.material.opacity = k > .7 ? (1 - k) / .3 : 1; }; pose(); m.onBeforeRender = pose;
+    setTimeout(() => { this.scene.remove(m); tex.dispose(); m.material.dispose(); }, 1950);
   }
   paint() { for (const o of this.hl.children) if (o.arrow) o.children.forEach(x => x.geometry.dispose()); this.hl.clear(); const q = (sq, k, y = .03) => { const m = new THREE.Mesh(this.hg, this.hm[k]); m.position.copy(sqToPos(sq)).setY(y); m.renderOrder = 4; this.hl.add(m); }; if (this.lastMove) { q(this.lastMove.from, 'last', .022); q(this.lastMove.to, 'last', .022); } const rv = this.marksRv; if (rv) { for (const s of rv.bad || []) q(s, 'check', .032); for (const s of rv.good || []) q(s, 'good', .038); for (const s of rv.target || []) q(s, 'target', .041); if (rv.good && rv.good.length === 2) this.arrow(...rv.good); } if (this.chess.inCheck()) { const k = this.find('k', this.chess.turn()); k && q(k, 'check', .034); } if (this.sel) { q(this.sel, 'sel'); for (const m of this.targets) q(m.to, m.captured ? 'cap' : 'move', .036); } if (this.board2d) this.board2d.render(); }
   find(t, c) { for (const r of this.chess.board()) for (const s of r) if (s && s.type === t && s.color === c) return s.square; }

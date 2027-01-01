@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, onBoard, sqToPos, canvas, canvasTex, GRAV, WATER_Y } from './util.js';
 import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js';
-const PI = Math.PI;
+import { steed } from './steeds.js';
+const PI = Math.PI, RIDE = { size: .97, yaw: 1.28 }; // knights are horses on the board, side-on so the outline reads, and men in the kill-cams
 export { materials };
 // ---------- poses. Joint eulers (YXZ); wR/wL are weapon directions in body space.
 const P0 = { hip: [0, 0, 0], body: [0, 0, 0], lower: [0, 0, 0], upper: [0, 0, 0], head: [0, 0, 0], armR: [0, 0, -.12], armL: [0, 0, .12], foreR: [-.2, 0, 0], foreL: [-.2, 0, 0], thR: [0, 0, -.06], thL: [0, 0, .06], shR: [0, 0, 0], shL: [0, 0, 0], wR: [0, .2, 1], wL: [0, .2, 1] };
@@ -89,6 +90,7 @@ export class Piece {
     mk('body', this.rig, 0, 0, 0); mk('lower', J.body, 0, 1.0, 0, t.lo); mk('upper', J.body, 0, 1.03, 0, t.up); mk('head', J.upper, 0, .64, .01, t.h); mk('hat', J.head, 0, .33, 0, t.hat);
     mk('thR', J.lower, -.13, -.06, 0, t.thigh); mk('thL', J.lower, .13, -.06, 0, t.thigh); mk('shR', J.thR, 0, -.43, 0, t.shin); mk('shL', J.thL, 0, -.43, 0, t.shin);
     mk('armR', J.upper, -.335, .52, 0, t.uarm); mk('armL', J.upper, .335, .52, 0, t.uarm); mk('foreR', J.armR, 0, -.3, 0, t.farm); mk('foreL', J.armL, 0, -.3, 0, t.farm); mk('wR', J.foreR, 0, -.33, .03, t.w1); mk('wL', J.foreL, 0, -.33, .03, t.w2);
+    if (type === 'n') { const h = this.steed = steed(color); h.name = 'steed'; h.rotation.order = 'YXZ'; h.scale.setScalar(RIDE.size / t.scale); this.side = h.rotation.y = color === 'w' ? RIDE.yaw : -RIDE.yaw; h.visible = false; this.rig.add(h); }
     if (t.stars) for (const a of [J.armR, J.armL]) a.add(inst(t.stars)); if (t.extra) { this.pist = [inst(t.extra), inst(t.extra)]; this.pist.forEach((p, i) => { p.position.set(0, -.33, .03); p.rotation.x = PI / 2; p.visible = false; J[i ? 'foreL' : 'foreR'].add(p); }); } if (t.hideW2) J.wL.position.set(.0, -.02, 0), J.wL.scale.setScalar(.8);
     // Spec-facing names for the seven detachable groups.
     this.parts = { headGroup: J.head, hatOrHelmet: J.hat, upperTorsoGroup: J.upper, lowerTorsoGroup: J.lower, leftArmGroup: J.armL, rightArmGroup: J.armR, primaryWeapon: J.wR, secondaryWeapon: J.wL };
@@ -118,7 +120,7 @@ export class Piece {
     if (board) { this.stow(true); if (!this.busy) this.resetPose(); } this.bare = bare;
     const flat = !!(board && classic2d);
     this.classicTile.visible = flat;
-    this.rig.visible = !flat;
+    this.rig.visible = !flat; if (this.steed) { this.steed.visible = !!board; this.j.body.visible = !board; }
     if (this.bast) this.bast.visible = !flat;
     if (flat) {
       this.base.visible = false; this.mark.visible = false; this.plate.visible = false;
