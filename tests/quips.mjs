@@ -1,0 +1,19 @@
+// Pick a piece up and put it down more than three times and it answers back; the pirates' win plays the techno shanty. node tests/quips.mjs [picture folder]
+import { chromium } from 'playwright'; import { serve } from '../serve.mjs';
+const out = process.argv[2], s = await serve(0), b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width: 1280, height: 760 } }); let bad = 0; const ok = (c, m) => { console.log(c ? '  ok  ' : '  FAIL', m); if (!c) bad++; }; const errs = [];
+p.on('pageerror', e => errs.push(e.stack.slice(0, 300))); p.on('response', r => { if (r.status() >= 400) errs.push(r.status() + ' ' + r.url()); });
+await p.goto(`http://127.0.0.1:${s.address().port}/`); await p.waitForFunction(() => window.BB && !document.getElementById('go').disabled, null, { timeout: 60000 });
+await p.evaluate(async () => { document.getElementById('start').hidden = true; await BB.newGame('2'); BB.started = true; await BB.audio.start(); window.tap = (sq, n) => { const r = []; for (let i = 0; i < n; i++) { BB.click(sq); r.push(!document.getElementById('quip').hidden); BB.click(sq); } return r; }; window.said = () => BB.audio.log.filter(x => x.startsWith('q:')); });
+const first = await p.evaluate(() => tap('e2', 3)); ok(!first.includes(true), 'three times is fine, nobody complains');
+ok(await p.evaluate(() => tap('e2', 1)[0] && said().length === 1 && said()[0].startsWith('q:wp')), 'the fourth time the deckhand speaks up');
+await p.waitForTimeout(700); ok(await p.evaluate(() => !!BB.audio.quipping && BB.audio.ctx.state === 'running'), 'and his voice is playing'); if (out) await p.screenshot({ path: out + '/wp.png' });
+ok(await p.evaluate(() => { const n = said().length; tap('e2', 1); const a = said().length; tap('e2', 1); return a === n && said().length === n + 1 && said().at(-1) !== said().at(-2); }), 'he lets one go, then has another line');
+ok(await p.evaluate(() => { const n = said().length; tap('d2', 3); tap('e2', 3); return said().length === n; }), 'trying other pieces starts the count again');
+ok(await p.evaluate(async () => { tap('g1', 3); await BB.play('a2a3'); await BB.play('a7a6'); const n = said().length, hid = document.getElementById('quip').hidden; tap('g1', 3); return hid && said().length === n; }), 'so does a real move, and it clears the bubble');
+const all = { w: { wk: 'e1', wq: 'd1', wb: 'c1', wn: 'b1', wr: 'a1' }, b: { bk: 'e8', bq: 'd8', bb: 'c8', bn: 'b8', br: 'a8', bp: 'e7' } };
+for (const [c, L] of Object.entries(all)) { if (c === 'b') await p.evaluate(() => BB.play('h2h3')); for (const [k, sq] of Object.entries(L)) {
+  ok(await p.evaluate(([k, sq]) => { tap(sq, 4); return said().at(-1).startsWith('q:' + k); }, [k, sq]), k + ' speaks for itself'); await p.waitForTimeout(260); if (out) await p.screenshot({ path: `${out}/${k}.png` });
+  const r = await p.evaluate(() => { const r = document.getElementById('quip').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }); if (!r) ok(false, k + ' bubble is off the screen'); } }
+ok(await p.evaluate(async () => { const { QUIPS } = await import('./src/quips.js?v=1'); const L = Object.keys(QUIPS).flatMap(k => QUIPS[k].map((_, i) => BB.audio._quip(k + (i + 1)))); const B = await Promise.all(L); return B.length === 36 && B.every(x => x && x.duration > 1 && x.duration < 6); }), 'all 36 clips load');
+ok(await p.evaluate(() => { const a = BB.audio; a.victory(true); const n = a.jig?.n, good = n && n.loop && n.loopEnd < n.buffer.duration && n.loopEnd - n.loopStart > 30 && a.buf.shanty === n.buffer; a.victory(false); return good && !a.jig; }), 'the techno shanty plays on a win and loops on the bar');
+ok(!errs.length, 'no errors ' + (errs[0] || '')); await b.close(); s.close(); process.exit(bad ? 1 : 0);

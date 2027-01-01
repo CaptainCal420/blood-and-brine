@@ -28,10 +28,10 @@ export class GameAudio {
     this.synthG.gain.setTargetAtTime(src ? 0 : .8, t, .6); this.layers.forEach((l, i) => l.gain.setTargetAtTime(i <= this.stage ? 1 : 0, t, .8)); this.seqOn = !src;
     if (this.cur && this.cur.b === src && !force) return; if (this.cur && this.cur.n) { const o = this.cur; o.g.gain.setTargetAtTime(0, t, .7); o.n.stop(t + 4); } this.cur = { b: src }; if (src) { const n = c.createBufferSource(), g = c.createGain(); n.buffer = src; n.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(1, t, .8); n.connect(g).connect(this.bus.music); n.start(); this.cur = { b: src, n, g }; }
   }
-  /** Victory jig: takes over from the score until the deck is cleared. */
+  /** Techno shanty for a pirate win: takes over from the score until the deck is cleared. */
   victory(on) {
-    if (!this.ctx || !!this.jig === on || (on && !this.buf.jig)) return; const t = this.ctx.currentTime;
-    if (on) { const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = this.buf.jig; n.loop = true; g.gain.value = .9; n.connect(g).connect(this.bus.music); n.start(); this.jig = { n, g }; this.synthG.gain.setTargetAtTime(0, t, .2); if (this.cur && this.cur.g) this.cur.g.gain.setTargetAtTime(0, t, .2); }
+    if (!this.ctx || !!this.jig === on || (on && !this.buf.shanty)) return; const t = this.ctx.currentTime;
+    if (on) { const n = this.ctx.createBufferSource(), g = this.ctx.createGain(); n.buffer = this.buf.shanty; n.loop = true; n.loopStart = 3.64; n.loopEnd = 3.64 + 20 * 240 / 132; /* twenty bars at 132 bpm */ g.gain.value = .9; n.connect(g).connect(this.bus.music); n.start(); this.jig = { n, g }; this.synthG.gain.setTargetAtTime(0, t, .2); if (this.cur && this.cur.g) this.cur.g.gain.setTargetAtTime(0, t, .2); }
     else { this.jig.g.gain.setTargetAtTime(0, t, .3); this.jig.n.stop(t + 2); this.jig = null; if (this.cur && this.cur.g) this.cur.g.gain.setTargetAtTime(1, t, .8); else this.synthG.gain.setTargetAtTime(.8, t, .8); }
   }
   duckMusic(v = .4, d = 2) { if (!this.ctx) return; const t = this.ctx.currentTime, g = this.duck.gain; g.cancelScheduledValues(t); g.setTargetAtTime(v, t, .08); g.setTargetAtTime(1, t + d, .7); }
@@ -99,5 +99,12 @@ export class GameAudio {
     }
   }
   /** Spoken line. pri 1 interrupts the cooldown. */
+  /** A piece's own remarks: fetched only once somebody starts fiddling with it. */
+  fetchQuips(key, n) { if (!this.ctx) return; for (let i = 1; i <= n; i++) this._quip(key + i); }
+  _quip(id) { const q = this.quips ||= {}; return q[id] ||= fetch(`assets/audio/quips/s_${id}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => this.ctx.decodeAudioData(b)).catch(() => { delete q[id]; return null; }); }
+  async quip(id) {
+    const k = this.quipN = (this.quipN || 0) + 1; if (this.quipping) { try { this.quipping.stop(); } catch { /* already over */ } this.quipping = null; } if (!id) return; this.log.push('q:' + id); if (!this.ctx || this.ctx.state !== 'running') return;
+    const b = await this._quip(id); if (!b || k !== this.quipN) return; const n = this.ctx.createBufferSource(); n.buffer = b; n.connect(this.bus.voice); n.start(); this.quipping = n; this.lastVoice = this.ctx.currentTime; this.duckMusic(.45, b.duration);
+  }
   say(name, pri = 0) { this.log.push('v:' + name); if (!this.ctx || this.ctx.state !== 'running') return; const now = this.ctx.currentTime; if (!pri && now - this.lastVoice < 6) return; if (this._s(name, 1, 1, now, this.bus.voice)) { this.lastVoice = now; this.duckMusic(.45, 2); } }
 }
