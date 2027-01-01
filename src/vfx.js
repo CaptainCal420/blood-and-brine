@@ -164,6 +164,18 @@ export class VFX {
     const m = new THREE.Mesh(this.ringG, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     m.position.copy(p); m.scale.setScalar(.01); this.scene.add(m); this.rings.push({ m, r, d, t: 0 });
   }
+  /** The opposite of props: a red shock and black smoke under a bad move. big: a blunder. */
+  shame(p, big) {
+    const at = y => p.clone().setY(y); this.ring(at(.08), 0xff2414, big ? 3.2 : 1.9, .8); this.flash(at(1.4), 0xff1a08, big ? 190 : 90, .55);
+    this.puff(at(.3), big ? 26 : 11, { sp: 1.3, size: big ? .8 : .6, life: 1.5, col: [.03, .012, .012], a: .7, rise: .9, r: .5 }); this.sparks(at(.5), big ? 70 : 25, 4, [3, .25, .08], { life: .9, size: .08 });
+    if (big) setTimeout(() => this.ring(at(.1), 0x8a0000, 4, .9), 200);
+  }
+  /** Gold burst for a move well found. big: found from the first clue alone. */
+  props(p, big) {
+    const at = y => p.clone().setY(y), up = V3(0, 1, 0), gold = [3.2, 2.1, .5];
+    this.ring(at(.08), 0xffc84a, big ? 3.4 : 2, .7); this.flash(at(1.6), 0xffd070, big ? 150 : 80, .5); this.sparks(at(.3), big ? 130 : 55, 7, gold, { dir: up, spread: .45, life: 1.1, size: .09 });
+    if (big) { setTimeout(() => this.ring(at(.1), 0x5dff8a, 2.6, .7), 170); for (let i = 0; i < 3; i++) setTimeout(() => this.sparks(at(2.6).add(V3((i - 1) * 1.5, rand(.6), rand(-.5, .5))), 70, 4.5, [gold, [.5, 3, 1], [3, .8, .4]][i], { life: 1, size: .08 }), 260 + i * 190); }
+  }
   beam(a, b, o = {}) {
     const { color = 0xff2020, w = .02, life = Infinity, gain = 3, add = true, alpha = 1, grow = 0 } = o;
     const m = new THREE.Mesh(this.cyl, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(gain), transparent: true, opacity: alpha, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide }));

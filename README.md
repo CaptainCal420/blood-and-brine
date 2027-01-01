@@ -20,7 +20,13 @@ The page must be served; opening index.html directly will not work, because brow
 
 Third-party software and licences: see [CREDITS.md](CREDITS.md). The bundled Stockfish files are GPLv3.
 
+## Playing Captain Calico
+- Pick **Fight Calico** on the start screen. On the PC with the voice assistant he has his own voice; anywhere else he runs in the browser with Stockfish and a plain browser voice.
+- `src/rival.js` talks to the voice assistant on port 8421 when it is running.
+- `node tests/rival.mjs <port> <voice file>` tests it against a running service.
+
 ## Playing online
 - Choose **Play a friend online**, create an invite link and send it. Moves, voice and video go directly between the two browsers (WebRTC); the free public PeerJS service only introduces them. Nothing is recorded.
+- Online moves, and small camera pictures for when a direct video line fails, travel through public relays. They are encrypted in the browser with a key made from the invite code, so anyone holding the code can read them and nobody else can. Share it privately.
 - The game must be served over https for a friend to join and for their camera to work. Any static host will do; there is no server code.
 - `src/net.js` holds it all. The host's move record settles disagreements, every incoming move is checked for legality, and a dropped line or page reload rejoins. `node tests/online.mjs` plays two browsers against each other (`--live` uses the public service).

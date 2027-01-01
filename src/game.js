@@ -7,13 +7,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Chess } from 'chess.js';
-import { Net } from './net.js?v=13';
-import { Rival, CALICO } from './rival.js?v=3';
+import { Net } from './net.js?v=14';
+import { Rival, CALICO } from './rival.js?v=5';
 import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js';
-import { VFX } from './vfx.js';
+import { VFX } from './vfx.js?v=2';
 import { World } from './world.js?v=4';
 import { GameAudio } from './audio.js';
-import { Piece, Gibs } from './pieces.js?v=4';
+import { Piece, Gibs } from './pieces.js?v=5';
 import { Board2D } from './board2d.js?v=6';
 import { Director, EXECUTIONS } from './cutscenes.js';
 import { Endings, ENDINGS } from './endings.js';
@@ -60,10 +60,14 @@ class Engine {
     }
   }
   _search(fen, skill, limitCmd) {
-    this.lastCp = 0;
-    this.send(`setoption name Skill Level value ${skill}`);
-    this.send(`position fen ${fen}`);
-    return new Promise(r => { this.wait = r; this.send(limitCmd); });
+    // One search at a time: a hint and a move asked for together would otherwise get each other's answers.
+    const run = () => !this.ok ? null : new Promise(r => {
+      this.lastCp = 0; this.wait = r;
+      this.send(`setoption name Skill Level value ${skill}`);
+      this.send(`position fen ${fen}`);
+      this.send(limitCmd);
+    });
+    return (this.queue = (this.queue || Promise.resolve()).then(run));
   }
   async best(fen, lvl, plies = 0) {
     await this.ready; if (!this.ok) return null;
@@ -160,7 +164,7 @@ class Game {
   /** Make the 3D cast match the rules engine exactly. */
   sync() { const want = {}; for (const r of this.chess.board()) for (const s of r) if (s) want[s.square] = s; this.pieces = this.pieces.filter(p => { const w = want[p.sq]; if (!p.dead && w && w.type === p.type && w.color === p.color) { delete want[p.sq]; p.busy = false; p.place(p.sq); p.resetPose(); p.root.visible = true; return true; } if (!p.dead) p.dispose(); return false; }); for (const k in want) this.spawn(want[k].color, want[k].type, k); }
   setup() { this.sync(); this.marks(true); this.paint(); this.refresh(); }
-  async newGame(mode = this.mode) { this.epoch++; if (this.dir.active) { this.dir.skip(); while (this.dir.active) await new Promise(r => setTimeout(r, 30)); } this.mode = mode; this.chess = new Chess(); this.engine.resetMatch(); this.kills = { w: [], b: [] }; this.sel = this.lastMove = null; this.over = false; this.busy = false; $('log').replaceChildren(); this.endings.restore(); this.gibs.clear(); this.vfx.clear(); this.world.reset(); this.pieces.forEach(p => p.dispose()); this.pieces = []; this.setup(); this.moved = false; this.view(mode === 'b' ? 'b' : 'w'); this.audio.setStage(0); $('over').hidden = true; if (!this.rival.off) { $('rv-review').hidden = true; $('rv-score').textContent = ''; this.rival.close(); this.rival.begin(); } setTimeout(() => { if (!this.endings.on) this.endings.prepare(); }, 60); this.next(); }
+  async newGame(mode = this.mode) { this.epoch++; if (this.dir.active) { this.dir.skip(); while (this.dir.active) await new Promise(r => setTimeout(r, 30)); } this.mode = mode; this.thinking = false; this.chess = new Chess(); this.engine.resetMatch(); this.kills = { w: [], b: [] }; this.sel = this.lastMove = null; this.over = false; this.busy = false; $('log').replaceChildren(); this.endings.restore(); this.gibs.clear(); this.vfx.clear(); this.world.reset(); this.pieces.forEach(p => p.dispose()); this.pieces = []; this.setup(); this.moved = false; this.view(mode === 'b' ? 'b' : 'w'); this.audio.setStage(0); $('over').hidden = true; if (!this.rival.off) { $('rv-review').hidden = true; $('rv-score').textContent = ''; this.rival.close(); this.rival.begin(); } setTimeout(() => { if (!this.endings.on) this.endings.prepare(); }, 60); this.next(); }
   /** Online: start as this side, with any moves already made set out on the board. */
   async begin(color, moves, end) {
     this.audio.start(); this.started = true; $('start').hidden = true; this.endings.force = end; await this.newGame(color); if (!moves.length) return;
@@ -171,7 +175,7 @@ class Game {
   // ------------------------------------------------------------ turns
   human() { return this.mode === '2' || this.mode === this.chess.turn(); }
   async next() {
-    if (this.net && this.net.on) { this.refresh(); return this.net.pump(); } if (!this.started || this.over || this.busy || this.human()) return; const ep = this.epoch; this.thinking = true; this.refresh(); const t = performance.now(); let u = null; if (this.rival.on) { u = await this.rival.best(); if (u === false) { if (ep === this.epoch) this.thinking = false; return; } } if (!u) u = await this.engine.best(this.chess.fen(), this.level, this.chess.history().length); if (!u || u === '(none)') u = fallbackMove(this.chess); const left = 450 - (performance.now() - t); if (left > 0) await new Promise(r => setTimeout(r, left)); this.thinking = false; if (ep !== this.epoch || !u) return this.refresh(); await this.play({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+    if (this.net && this.net.on) { this.refresh(); return this.net.pump(); } if (!this.started || this.over || this.busy || this.human()) return; const ep = this.epoch; this.thinking = true; this.refresh(); const t = performance.now(); let u = null; if (this.rival.on) { u = await this.rival.best(); if (u === false) { if (ep === this.epoch) this.thinking = false; return; } } if (!u) u = await this.engine.best(this.chess.fen(), this.level, this.chess.history().length); if (!u || u === '(none)') u = fallbackMove(this.chess); const left = 450 - (performance.now() - t); if (left > 0) await new Promise(r => setTimeout(r, left)); if (ep === this.epoch) this.thinking = false; if (ep !== this.epoch || !u) return this.refresh(); await this.play({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
   }
   async play(mv) {
     if (this.busy || this.over) return false; let m; try { m = this.chess.move(mv); } catch { return false; } this.net.local(m, this.chess.history().length); this.busy = true; this.sel = null; this.marksRv = null; this.hover.visible = false; this.lastMove = m; this.hl.clear(); const ep = this.epoch; this.refresh(); try { await this.animate(m); } catch (e) { console.error(e); } if (ep !== this.epoch) return true; this.busy = false; this.sync(); this.paint(); this.after(m); return true;
@@ -193,7 +197,7 @@ class Game {
     }
     else { t = 'Dead in the Water'; x = res ? 'The captains shake hands. A draw is agreed.' : c.isStalemate() ? 'Stalemate. No legal move, no victor.' : c.isInsufficientMaterial() ? 'Draw. Too few left alive to finish it.' : c.isThreefoldRepetition() ? 'Draw by threefold repetition.' : 'Draw by the fifty-move rule.'; } $('otitle').textContent = t; $('otext').textContent = x; $('over').hidden = false; $('again').focus();
   }
-  async undo() { if (this.rival.reviewing) return; this.rival.settle(false); this.marksRv = null; if (this.net.on || this.busy || !this.chess.history().length) return; this.epoch++; this.thinking = false; if (this.engine.wait) { this.engine.wait = null; this.engine.send('stop'); } const back = () => { const m = this.chess.undo(); if (m && m.captured) this.kills[m.color].pop(); return m; }; back(); if (this.mode !== '2' && this.mode !== '0' && !this.human() && this.chess.history().length) back(); this.over = false; $('over').hidden = true; if (this.endings.on) { this.endings.restore(); this.view(this.pov); } this.sel = null; const h = this.chess.history({ verbose: true }); this.lastMove = h[h.length - 1] || null; this.setup(); this.audio.sfx('select'); if (this.mode !== '0') this.next(); }
+  async undo() { if (this.rival.reviewing) return; this.rival.settle(false); this.marksRv = null; if (this.net.on || this.busy || !this.chess.history().length) return; this.epoch++; this.thinking = false; if (this.engine.wait) this.engine.send('stop'); const back = () => { const m = this.chess.undo(); if (m && m.captured) this.kills[m.color].pop(); return m; }; back(); if (this.mode !== '2' && this.mode !== '0' && !this.human() && this.chess.history().length) back(); this.over = false; $('over').hidden = true; if (this.endings.on) { this.endings.restore(); this.view(this.pov); } this.sel = null; const h = this.chess.history({ verbose: true }); this.lastMove = h[h.length - 1] || null; this.setup(); this.audio.sfx('select'); if (this.mode !== '0') this.next(); }
   // ------------------------------------------------------------ input
   _input() {
     const el = this.renderer.domElement, ray = new THREE.Raycaster(), n = new THREE.Vector2(), pl = new THREE.Plane(V3(0, 1, 0), 0), hit = V3(); this.pickSq = (x, y) => { n.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(n, this.camera); const g = ray.ray.intersectPlane(pl, hit) ? posToSq(hit) : null; if (this.sel && g && this.targets.some(m => m.to === g)) return g; const h = ray.intersectObjects(this.pieces.map(p => p.hit), false)[0]; return h ? h.object.userData.piece.sq : g; };

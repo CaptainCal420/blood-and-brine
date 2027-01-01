@@ -41,7 +41,7 @@ function glyphSprite(color, type) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glyphTex[k], depthWrite: false, transparent: true, toneMapped: false, fog: false, color: 0xbfbfbf })); s.scale.setScalar(type === 'k' || type === 'q' ? .62 : .5); s.renderOrder = 7; return s;
 }
 /** The whole stand as the symbol: a disc-filling chess glyph, or a big round shield on the near wall of a gun tower. */
-const standM = {}, standG = new THREE.CircleGeometry(1, 64), STAND = 1.24, BACK = .55, SMALL = .8, INSIDE = .95, FIT = {}; // BACK: the figure stands at the far edge so its symbol shows
+const standM = {}, standG = new THREE.CircleGeometry(1, 64), STAND = 1.24, BACK = .55, SMALL = .8, SHAPE = { p: [.94, .84], b: [.85, 1.15] }, INSIDE = .95, FIT = {}; // BACK: the figure stands at the far edge so its symbol shows
 const classicM = {}, classicG = new THREE.PlaneGeometry(1.78, 1.78);
 function classicTop(color, type) {
   const k = color + type; if (!classicM[k]) {
@@ -126,6 +126,7 @@ export class Piece {
       return;
     }
     if (bare) this.base.visible = false; else if (board) this.base.visible = !this.bast; // bare: symbols are off, so no stand either
+    const [wide, tall] = (board && SHAPE[this.type]) || [1, 1], rs = this.t.scale; this.rig.scale.set(rs * wide, rs * tall, rs * wide); if (!this.bast) this.mark.position.y = 2.1 * rs * tall + 1.1 + (this.type === 'k' ? .15 : 0); // pawns short, bishops tall and thin, on the board only: the kill-cams are staged at natural size
     const on = mode === 'base', S = this.size = board ? SMALL : 1, k = (on ? STAND : 1) / S; this.mark.visible = mode === 'head'; this.plate.visible = on; this.root.scale.setScalar(S); this.base.scale.set(k, 1 / S, k); this.mark.scale.setScalar((this.type === 'k' || this.type === 'q' ? .62 : .5) / S); this.hit.scale.set(1 / S, 1, 1 / S); this.fit(0, 0);
   }
   /** Shift the figure towards (x, z), as far as it can go with its weapons still inside the square. */
