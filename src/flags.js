@@ -4,6 +4,11 @@ const INK = { black: { a: '#1b1a1f', b: '#08080a', hat: '#9c1420', hat2: '#4d070
 /** Cloth folds and weave over whatever is painted. */
 export function cloth(g, W, H) {
   for (let i = 0; i < 7; i++) { const x = W * (i + .5) / 7, w = W / 9, q = g.createLinearGradient(x - w, 0, x + w, H * .12); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(.38, 'rgba(0,0,0,.2)'); q.addColorStop(.56, 'rgba(255,240,220,.1)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - w, 0, w * 2, H); }
+  // three widths of bunting sewn together, a doubled hem, and a few honest repairs
+  const sew = (x0, y0, x1, y1) => { g.strokeStyle = 'rgba(20,12,6,.5)'; g.lineWidth = Math.max(1.2, H / 260); g.setLineDash([H / 70, H / 90]); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]); };
+  for (const k of [1 / 3, 2 / 3]) { const y = H * k, t = H / 90; g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, y - t, W, t * 2); g.fillStyle = 'rgba(255,245,225,.16)'; g.fillRect(0, y - t, W, t * .5); sew(0, y - t * .7, W, y - t * .7); sew(0, y + t * .7, W, y + t * .7); }
+  const m = H / 42; g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, 0, W, m); g.fillRect(0, H - m, W, m); g.fillRect(W - m, 0, m, H); sew(0, m, W, m); sew(0, H - m, W, H - m); sew(W - m, 0, W - m, H);
+  for (let i = 0; i < 40; i++) { const x = rand(W), y = rand(H), r = rand(H / 30, H / 5), b = g.createRadialGradient(x, y, r * .3, x, y, r); b.addColorStop(0, `rgba(70,52,28,${rand(.02, .11)})`); b.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = b; g.fillRect(x - r, y - r, r * 2, r * 2); }
   g.lineWidth = 1; for (let y = 0; y < H; y += 3) { g.strokeStyle = `rgba(0,0,0,${rand(.03, .12)})`; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } for (let x = 0; x < W; x += 3) { g.strokeStyle = `rgba(255,240,215,${rand(0, .035)})`; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
 }
 export function jollyTex(kind = 'black') {

@@ -2,16 +2,17 @@
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, ease } from './util.js';
 import { Piece } from './pieces.js?v=14';
-const PI = Math.PI, BPS = 132 / 60, step = (x, a, b) => ease.io(clamp((x - a) / (b - a)));
+// A leg lifts and lands softly: pos() is the top half of a wave without the corner at the floor, hop() a bounce without the crease.
+const PI = Math.PI, BPS = 132 / 60, pos = k => { k = Math.max(0, k); return k * k * (3 - 2 * k); }, hop = x => (1 - Math.cos(x * 2)) / 2, step = (x, a, b) => ease.io(clamp((x - a) / (b - a)));
 /** b: beats. f: which way round this one starts. Each fills in the pose and returns how high, and how far turned, the dancer is. */
 export const DANCES = {
-  jig(q, b, f) { const k = Math.sin(b * PI + f * PI), a = Math.max(0, k), c = Math.max(0, -k); q.thR = [-1.15 * a, 0, -.14]; q.shR = [1.35 * a, 0, 0]; q.thL = [-1.15 * c, 0, .14]; q.shL = [1.35 * c, 0, 0]; q.armR = [-2.7, 0, -.35 + .25 * k]; q.foreR = [-.35, 0, 0]; q.armL = [-.15, 0, .85]; q.foreL = [-1.5, 0, -.9]; q.upper = [.04, .22 * k, .1 * k]; q.head = [-.12, 0, -.14 * k]; return [.24 * Math.abs(k), .3 * k]; },
-  arms(q, b) { const s = Math.sin(b * PI / 2), k = Math.abs(Math.sin(b * PI)); q.armR = [-2.9, 0, -.3 + .5 * s]; q.armL = [-2.9, 0, .3 + .5 * s]; q.foreR = [-.2, 0, .2 * s]; q.foreL = [-.2, 0, .2 * s]; q.upper = [0, 0, .2 * s]; q.head = [-.2, 0, .2 * s]; q.thR = [-.25 * k, 0, -.16]; q.thL = [-.25 * k, 0, .16]; q.shR = q.shL = [.5 * k, 0, 0]; return [.1 * k, 0]; },
-  cossack(q, b, f) { const k = Math.sin(b * PI + f * PI), a = Math.max(0, k), c = Math.max(0, -k); q.hip = [0, -.3 + .05 * Math.abs(k), 0]; q.thR = [-1.5, 0, -.25]; q.shR = [1.75 - 1.65 * a, 0, 0]; q.thL = [-1.5, 0, .25]; q.shL = [1.75 - 1.65 * c, 0, 0]; q.armR = [-1.25, 0, .5]; q.armL = [-1.35, 0, -.5]; q.foreR = [-.5, 0, 1.2]; q.foreL = [-.5, 0, -1.2]; q.upper = [-.12, 0, 0]; q.head = [-.1, .25 * k, 0]; return [.06 * Math.abs(k), 0]; },
-  twirl(q, b) { const k = Math.abs(Math.sin(b * PI)); q.armR = [-.3, 0, -1.55]; q.armL = [-.3, 0, 1.55]; q.foreR = [-.3, 0, 0]; q.foreL = [-.3, 0, 0]; q.head = [-.25, 0, .12]; q.thR = [-.5 * k, 0, -.1]; q.shR = [.9 * k, 0, 0]; q.thL = [.1, 0, .1]; return [.1 * k, b % 8 * PI / 2]; },
-  hornpipe(q, b, f) { const k = Math.sin(b * PI * 2 + f * PI), a = Math.max(0, k), c = Math.max(0, -k); q.armR = [-1.15, 0, .45]; q.armL = [-1.25, 0, -.45]; q.foreR = [-.45, 0, 1.25]; q.foreL = [-.45, 0, -1.25]; q.thR = [-.75 * a, 0, -.06]; q.shR = [1.1 * a, 0, 0]; q.thL = [-.75 * c, 0, .06]; q.shL = [1.1 * c, 0, 0]; q.upper = [-.05, 0, 0]; q.head = [-.06, .3 * Math.sin(b * PI / 4), 0]; return [.09 * Math.abs(k), 0]; },
+  jig(q, b, f) { const k = Math.sin(b * PI + f * PI), a = pos(k), c = pos(-k); q.thR = [-1.15 * a, 0, -.14]; q.shR = [1.35 * a, 0, 0]; q.thL = [-1.15 * c, 0, .14]; q.shL = [1.35 * c, 0, 0]; q.armR = [-2.7, 0, -.35 + .25 * k]; q.foreR = [-.35, 0, 0]; q.armL = [-.15, 0, .85]; q.foreL = [-1.5, 0, -.9]; q.upper = [.04, .22 * k, .1 * k]; q.head = [-.12, 0, -.14 * k]; return [.24 * hop(b * PI + f * PI), .3 * k]; },
+  arms(q, b) { const s = Math.sin(b * PI / 2), k = hop(b * PI); q.armR = [-2.9, 0, -.3 + .5 * s]; q.armL = [-2.9, 0, .3 + .5 * s]; q.foreR = [-.2, 0, .2 * s]; q.foreL = [-.2, 0, .2 * s]; q.upper = [0, 0, .2 * s]; q.head = [-.2, 0, .2 * s]; q.thR = [-.25 * k, 0, -.16]; q.thL = [-.25 * k, 0, .16]; q.shR = q.shL = [.5 * k, 0, 0]; return [.1 * k, 0]; },
+  cossack(q, b, f) { const k = Math.sin(b * PI + f * PI), a = pos(k), c = pos(-k); q.hip = [0, -.3 + .05 * hop(b * PI + f * PI), 0]; q.thR = [-1.5, 0, -.25]; q.shR = [1.75 - 1.65 * a, 0, 0]; q.thL = [-1.5, 0, .25]; q.shL = [1.75 - 1.65 * c, 0, 0]; q.armR = [-1.25, 0, .5]; q.armL = [-1.35, 0, -.5]; q.foreR = [-.5, 0, 1.2]; q.foreL = [-.5, 0, -1.2]; q.upper = [-.12, 0, 0]; q.head = [-.1, .25 * k, 0]; return [.06 * hop(b * PI + f * PI), 0]; },
+  twirl(q, b) { const k = hop(b * PI); q.armR = [-.3, 0, -1.55]; q.armL = [-.3, 0, 1.55]; q.foreR = [-.3, 0, 0]; q.foreL = [-.3, 0, 0]; q.head = [-.25, 0, .12]; q.thR = [-.5 * k, 0, -.1]; q.shR = [.9 * k, 0, 0]; q.thL = [.1, 0, .1]; return [.1 * k, b % 8 * PI / 2]; },
+  hornpipe(q, b, f) { const k = Math.sin(b * PI * 2 + f * PI), a = pos(k), c = pos(-k); q.armR = [-1.15, 0, .45]; q.armL = [-1.25, 0, -.45]; q.foreR = [-.45, 0, 1.25]; q.foreL = [-.45, 0, -1.25]; q.thR = [-.75 * a, 0, -.06]; q.shR = [1.1 * a, 0, 0]; q.thL = [-.75 * c, 0, .06]; q.shL = [1.1 * c, 0, 0]; q.upper = [-.05, 0, 0]; q.head = [-.06, .3 * Math.sin(b * PI / 4), 0]; return [.09 * hop(b * PI * 2 + f * PI), 0]; },
   bow(q, b) { const u = b % 8, k = step(u, 1, 2.4) - step(u, 4, 5.4), w = u > 5.4 ? Math.sin((u - 5.4) * PI) : 0; q.upper = [.85 * k, 0, 0]; q.head = [.25 * k, 0, .1 * w]; q.armR = [-.9 * k - .2, 0, .5 * k - .15]; q.foreR = [-1.3 * k - .2, 0, .6 * k]; q.armL = [.35 * k, 0, .9 * k + .1]; q.foreL = [-.2, 0, 0]; q.thR = [-.35 * k, 0, -.08]; q.thL = [.2 * k, 0, .08]; return [.05 * Math.abs(w), 0]; },
-  march(q, b, f) { const k = Math.sin(b * PI + f * PI), a = Math.max(0, k), c = Math.max(0, -k); q.thR = [-1.05 * a, 0, -.04]; q.shR = [1.1 * a, 0, 0]; q.thL = [-1.05 * c, 0, .04]; q.shL = [1.1 * c, 0, 0]; q.armL = [.6 * k, 0, .1]; q.foreL = [-.15, 0, 0]; q.armR = [-2.35, 0, -.75]; q.foreR = [-1.9, 0, .35]; q.upper = [-.06, 0, 0]; q.head = [-.05, 0, 0]; return [.05 * Math.abs(k), 0]; }
+  march(q, b, f) { const k = Math.sin(b * PI + f * PI), a = pos(k), c = pos(-k); q.thR = [-1.05 * a, 0, -.04]; q.shR = [1.1 * a, 0, 0]; q.thL = [-1.05 * c, 0, .04]; q.shL = [1.1 * c, 0, 0]; q.armL = [.6 * k, 0, .1]; q.foreL = [-.15, 0, 0]; q.armR = [-2.35, 0, -.75]; q.foreR = [-1.9, 0, .35]; q.upper = [-.06, 0, 0]; q.head = [-.05, 0, 0]; return [.05 * hop(b * PI + f * PI), 0]; }
 };
 const SET = { w: ['jig', 'arms', 'cossack', 'twirl', 'hornpipe'], b: ['hornpipe', 'bow', 'march', 'twirl', 'arms'], gown: ['twirl', 'arms', 'bow'] };
 /** What they do to a captive, sixteen beats each. u: beats so far, T: tormentor, C: captive, at: captive's spot, D: helpers. T stands where at() puts him. */
@@ -57,16 +58,29 @@ export const Party = {
     };
   },
   hatBack(C) { const F = this.fete, r = F && F.hats.get(C); if (!r) return; r.par.add(r.h); r.h.position.copy(r.p); r.h.quaternion.copy(r.q); r.h.scale.copy(r.s); F.hats.delete(C); },
-  dance(c, b) { const p = c.p, q = p.pose = structuredClone(p.rest), n = Math.floor(b / 8); q.ik = 0; q.wR = [-.1, 1, .3]; q.wL = [.1, 1, .3]; const [y, turn] = DANCES[c.set[n % c.set.length]](q, b, c.f); p.pos.y = y; p.apply(); return turn; },
+  /** One dancer, b beats in. Nobody is quite on the beat, or puts quite the same into it, and the hips follow the feet. */
+  dance(c, b, x, z, yaw) { const p = c.p, q = p.pose = structuredClone(p.rest), o = c.own ||= { late: rand(-.1, .1), sway: rand(.7, 1.25) }; b += .2 + o.late; const n = Math.floor(b / 8); q.ik = 0; q.wR = [-.1, 1, .3]; q.wL = [.1, 1, .3]; const [y, turn] = DANCES[c.set[n % c.set.length]](q, b, c.f), s = Math.sin(b * PI + c.f * PI - .5); q.hip = [(q.hip?.[0] || 0) + .035 * s * o.sway, q.hip?.[1] || 0, q.hip?.[2] || 0]; q.upper = [q.upper[0], q.upper[1], q.upper[2] - .05 * s * o.sway]; p.pos.set(x, y, z); p.root.rotation.y = yaw + turn; this.glide(p, 'd' + n, .75); },
+  /** Show figure p in the pose it has just been given. When `key` changes, whatever it was doing melts into the new thing over `secs` instead of cutting to it; if it has to cross the deck, it walks. */
+  glide(p, key, secs) {
+    const F = this.fete, L = F.flow ||= new Map(), now = { pose: p.pose, x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.root.rotation.y }; let f = L.get(p); if (!f) L.set(p, f = { key, t: 1, secs: 1 });
+    if (f.key !== key) { f.key = key; if (f.was) { f.from = f.was; f.t = 0; const far = Math.hypot(f.was.x - now.x, f.was.z - now.z); f.far = far > .5; f.secs = Math.min(3, Math.max(secs, far / 2.6)); if (f.far) { const c = a => Math.atan2(Math.sin(a), Math.cos(a)), go = Math.atan2(now.x - f.was.x, now.z - f.was.z); f.out = c(go - f.was.yaw); f.home = go; } } }
+    if (f.t < 1 && f.from) {
+      f.t = Math.min(1, f.t + F.dt / f.secs); const k = ease.io(f.t), A = f.from, mix = (a, b) => a + (b - a) * k; for (const n in now.pose) { const a = A.pose[n], b = now.pose[n]; if (Array.isArray(b) && Array.isArray(a)) now.pose[n] = b.map((v, i) => mix(a[i] ?? v, v)); else if (typeof b === 'number' && typeof a === 'number') now.pose[n] = mix(a, b); }
+      let w = now.yaw - A.yaw; w = Math.atan2(Math.sin(w), Math.cos(w)); let yaw = A.yaw + w * k; p.pos.set(mix(A.x, now.x), mix(A.y, now.y), mix(A.z, now.z));
+      if (f.far) { const g = Math.sin(f.t * PI), s = Math.sin(f.t * f.secs * 9), q = now.pose; let v = now.yaw - f.home; v = Math.atan2(Math.sin(v), Math.cos(v)); yaw = A.yaw + f.out * step(f.t, 0, .32) + v * step(f.t, .66, 1); p.pos.z += .55 * g; p.pos.y += .035 * hop(f.t * f.secs * 9) * g; for (const [n, a] of [['thR', -.55 * s], ['thL', .55 * s], ['shR', .8 * pos(s)], ['shL', .8 * pos(-s)]]) q[n] = [lerp(q[n][0], a, g), q[n][1], q[n][2]]; }
+      p.root.rotation.y = yaw;
+    }
+    f.was = { pose: structuredClone(p.pose), x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: p.root.rotation.y }; p.apply();
+  },
   fetePose(dt) {
-    const F = this.fete; F.t += dt; const b = F.t * BPS, D = this.feteHelp();
+    const F = this.fete; F.t += dt; F.dt = dt; const b = F.t * BPS, D = this.feteHelp();
     for (const c of F.caps) { const q = c.p.pose = structuredClone(c.rest), s = Math.sin(F.t * 1.7 + c.ph); q.head = [.42 + .06 * s, .22 * Math.sin(F.t * .9 + c.ph), 0]; q.upper = [.12 + .012 * Math.sin(F.t * 31 + c.ph), 0, .03 * s]; c.p.pos.set(c.x, 0, c.z); }
     const turn = Math.floor(b / 16), u = b % 16; if (turn !== F.turn) { F.turn = turn; for (const C of [...F.hats.keys()]) this.hatBack(C); for (const m of F.mugs.values()) m.visible = false; for (const o of F.pairs) o.T.j.wR.visible = true; }
-    F.pairs.forEach((o, i) => { const C = F.cap = F.caps[Math.floor((i + .5) * o.gap + turn * (F.caps.length > F.pairs.length ? 1 : 0)) % F.caps.length], L = TORMENT[F.side]; o.v = i === 0 && turn % 3 === 0 && o.T.type !== 'q' ? 'hotfoot' : L[(i + turn) % L.length]; F.now = o.T.key + i; o.T.pose = structuredClone(o.T.rest); o.T.pose.ik = 0; o.T.pose.wR = [-.1, 1, .3]; o.T.pose.wL = [.1, 1, .3]; TEASES[o.v](u, o.T, C.p, D); o.T.apply(); o.on = C.p; });
-    for (const c of F.caps) c.p.apply();
+    F.pairs.forEach((o, i) => { const C = F.cap = F.caps[Math.floor((i + .5) * o.gap + turn * (F.caps.length > F.pairs.length ? 1 : 0)) % F.caps.length], L = TORMENT[F.side]; o.v = i === 0 && turn % 3 === 0 && o.T.type !== 'q' ? 'hotfoot' : L[(i + turn) % L.length]; F.now = o.T.key + i; o.T.pose = structuredClone(o.T.rest); o.T.pose.ik = 0; o.T.pose.wR = [-.1, 1, .3]; o.T.pose.wL = [.1, 1, .3]; o.T.pos.y = 0; TEASES[o.v](u, o.T, C.p, D); C.key = o.v + turn; this.glide(o.T, 'T' + turn, .8); o.on = C.p; });
+    for (const c of F.caps) { this.glide(c.p, c.key || 'rest', .7); c.key = null; }
     for (const r of F.hats.values()) { r.T.root.updateWorldMatrix(true, true); r.T.j.wR.visible = false; r.T.j.wR.getWorldPosition(r.h.position); r.h.position.y += .06; r.h.rotation.set(0, F.t * 1.5, .25 * Math.sin(F.t * 7)); }
-    for (const c of F.ring) { const a = c.a + F.t * .2, x = Math.sin(a) * F.rx, z = Math.cos(a) * F.rz; c.p.pos.set(x, 0, F.zc + z); const go = Math.atan2(Math.cos(a) * F.rx, -Math.sin(a) * F.rz), t = this.dance(c, b); c.p.root.rotation.y = lerp(0, go, .45) * (Math.abs(go) < 2.2 ? 1 : .6) + t; }
-    if (F.lead) { const p = F.lead.p, t = this.dance(F.lead, b + 8); p.pos.x = F.at.x + Math.sin(b * PI / 8) * .8; p.pos.z = F.at.z; p.root.rotation.y = t; }
+    for (const c of F.ring) { const a = c.a + F.t * .2, x = Math.sin(a) * F.rx, z = Math.cos(a) * F.rz; const go = Math.atan2(Math.cos(a) * F.rx, -Math.sin(a) * F.rz); this.dance(c, b, x, F.zc + z, .95 * Math.sin(go)); }
+    if (F.lead) { this.dance(F.lead, b + 8, F.at.x + Math.sin(b * PI / 8) * .8, F.at.z, 0); }
     for (const [i, p] of F.forts.entries()) p.root.rotation.z = Math.sin(b * PI / 2 + i * PI) * .045;
   },
   /** Three looks at it, near to far. go: how long each lasts. */

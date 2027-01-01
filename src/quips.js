@@ -21,6 +21,8 @@ export const ENCORES = {
 };
 const PATIENCE = 3; // pick-ups it will put up with; the next one, and every second one after that, gets a remark
 const MOOD = ['funny', 'angry', 'bold', 'funny'], WAIT = { off: null, some: [20, 36], lots: [8, 16] }, IDLE = 2;
+/** A full deck is a noisy one: how much shorter the silences are with this many still aboard. */
+export const crowd = pieces => { const n = pieces.filter(p => !p.dead).length; return n > 24 ? .45 : n > 16 ? .62 : n > 10 ? .8 : 1; };
 /** Everything one piece can say: { id, text } for when it is poked once too often, and { id, text, mood } for when it feels like talking. */
 export function lines(P) {
   if (P.type === 'p') { const c = CREW[P.color][P.who], k = P.key + 'abcdefgh'[P.who]; return { lift: c.lift.map((text, i) => ({ id: k + (i + 7), text })), say: c.say.map((text, i) => ({ id: k + (i + 1), text, mood: MOOD[i] })).filter(l => l.text) }; }
@@ -42,7 +44,7 @@ export class Quips {
   /** Now and then somebody says something nobody asked for. ahead: pirates' lead in pawns. busy: somebody else is talking, or it is not the moment. */
   chat(now, pieces, ahead, busy) {
     const W = WAIT[this.talk]; if (!W) return null; if (this.next === null || busy) { this.next = Math.max(this.next ?? 0, now + (this.next === null ? 6000 : IDLE * 1000)); return null; } if (now < this.next || !this.el.hidden || this.bonds?.waiting) return null;
-    this.next = now + (W[0] + Math.random() * (W[1] - W[0])) * 1000; const L = pieces.filter(p => !p.dead && !p.busy && p.root.visible && !p.stash), turns = p => Math.floor((this.told.get(this.name(p) + p.color)?.n || 0) / (this.bonds?.heat(p) || 1)), few = Math.min(...L.map(turns)), M = L.filter(p => turns(p) === few && p !== this.last), P = (M.length ? M : L)[Math.floor(Math.random() * (M.length || L.length))]; if (!P) return null;
+    this.next = now + (W[0] + Math.random() * (W[1] - W[0])) * 1000 * crowd(pieces); const L = pieces.filter(p => !p.dead && !p.busy && p.root.visible && !p.stash), turns = p => Math.floor((this.told.get(this.name(p) + p.color)?.n || 0) / (this.bonds?.heat(p) || 1)), few = Math.min(...L.map(turns)), M = L.filter(p => turns(p) === few && p !== this.last), P = (M.length ? M : L)[Math.floor(Math.random() * (M.length || L.length))]; if (!P) return null;
     return Math.random() < .5 && this.bonds?.natter(pieces) ? true : this.pipe(P, ahead, pieces);
   }
   /** This one says a line it has not said lately, to suit how the game is going for its side. */
