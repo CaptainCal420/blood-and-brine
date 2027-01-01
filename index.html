@@ -7,7 +7,7 @@
   <title>Blood & Brine: Calico's Reckoning</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23500a10'/><text x='16' y='25' font-size='24' text-anchor='middle' fill='%23e0a83a'>&#9818;</text></svg>">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
   <script
     type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","chess.js":"./vendor/chess.js"}}</script>
 </head>
@@ -184,7 +184,7 @@
     <div id="rv-offer" hidden><span id="rv-why"></span>
       <div class="pair"><button id="rv-back">Take it back</button><button id="rv-on">Play on</button></div>
     </div>
-    <div class="pair play"><button id="rv-hint">Hint</button><label><input type="checkbox" id="rv-coach" checked>
+    <div class="pair play"><button id="rv-hint">Hint</button><button id="rv-undo" title="Take your last move back (U)">↶ Take back</button><label><input type="checkbox" id="rv-coach" checked>
         Coach me</label><label><input type="checkbox" id="rv-voice" checked> Voice</label></div>
     <div class="pair walk"><button id="rv-prev">Back</button><span id="rv-count"></span><button
         id="rv-next">Next</button><button id="rv-done">Done</button></div>
@@ -194,30 +194,21 @@
     <div class="card wide">
       <h1>Blood <i>&amp;</i> Brine</h1>
       <p class="sub">Calico's Reckoning</p>
-      <fieldset id="mode">
-        <legend>Command</legend>
-        <label><input type="radio" name="mode" value="w" checked><span><b>The Crimson Tide</b>Pirates. You move
-            first.</span></label>
-        <label><input type="radio" name="mode" value="b"><span><b>The Royal Navy</b>King's men. You
-            answer.</span></label>
-        <label><input type="radio" name="mode" value="2"><span><b>Two captains</b>Share one screen.</span></label>
-        <label><input type="radio" name="mode" value="0"><span><b>Watch the slaughter</b>Stockfish plays both
-            sides.</span></label>
-        <label class="both"><input type="radio" name="mode" value="o"><span><b>Play a friend online</b>Send a link and
-            fight face to face, with video chat.</span></label>
-      </fieldset>
       <fieldset id="rivalpick">
         <legend>Captain Calico</legend>
-        <label><input type="radio" name="mode" value="cw" disabled><span><b>Fight Calico as pirates</b>You move
-            first. He borrowed the Navy.</span></label>
-        <label><input type="radio" name="mode" value="cb" disabled><span><b>Fight Calico as Navy</b>He leads his own
-            crew.</span></label>
-        <p class="both how">How do you want to play him?</p>
-        <label><input type="radio" name="style" value="study" checked><span><b>Study</b>Slip up and he shows you the better move and why. Rewind as often as you like. No score.</span></label>
-        <label><input type="radio" name="style" value="three"><span><b>Three take-backs</b>A real fight. Three rewinds for the whole game, and the score counts.</span></label>
-        <p id="rivalnote" class="both"></p>
+        <label><input type="radio" name="mode" value="study" checked><span><img src="assets/calico.jpg" alt=""><b>Study with Calico</b>He talks you through every move. Slip up, see the better one, rewind as often as you like.</span></label>
+        <label><input type="radio" name="mode" value="three"><span><img src="assets/calico.jpg" alt=""><b>Fight Calico</b>A real match that counts. Three take-backs, then you live with it.</span></label>
       </fieldset>
-      <h2>Choose your board</h2>
+      <p id="rivalnote"></p>
+      <details id="ways">
+        <summary>More options: your side, the board, play a friend</summary>
+        <h2>Your side against Calico</h2>
+        <fieldset>
+          <legend>Your side</legend>
+          <label><input type="radio" name="side" value="w" checked><span><b>Pirates</b>You move first.</span></label>
+          <label><input type="radio" name="side" value="b"><span><b>Royal Navy</b>He moves first.</span></label>
+        </fieldset>
+      <h2>Board</h2>
       <fieldset id="deckpick">
         <legend>Board</legend>
         <label><input type="radio" name="deck" value="p" checked><span><b>Pirate 3D</b>Storm, ghost sharks, rats and
@@ -233,6 +224,20 @@
               Royal Navy &amp; ivory.</span></label>
         </div>
       </fieldset>
+      <h2>Other ways to play</h2>
+      <fieldset id="mode">
+        <legend>Other ways to play</legend>
+        <label><input type="radio" name="mode" value="w"><span><b>Pirates against the computer</b> You move
+            first.</span></label>
+        <label><input type="radio" name="mode" value="b"><span><b>Navy against the computer</b> You
+            answer.</span></label>
+        <label><input type="radio" name="mode" value="2"><span><b>Two captains</b>Share one screen.</span></label>
+        <label><input type="radio" name="mode" value="0"><span><b>Watch the slaughter</b>Stockfish plays both
+            sides.</span></label>
+        <label class="both"><input type="radio" name="mode" value="o"><span><b>Play a friend online</b>Send a link and
+            fight face to face, with video chat.</span></label>
+      </fieldset>
+      </details>
       <div class="btns"><button id="go" class="go" disabled>Loading the guns…</button></div>
       <p class="warn"><b>Mature 17+</b> Intense violence, blood and gore, dismemberment. Set Gore to Standard to tone it
         down.</p>
@@ -240,7 +245,7 @@
           rel="noopener">Credits and licences</a></p>
     </div>
   </div>
-  <script type="module" src="src/game.js?v=18"></script>
+  <script type="module" src="src/game.js?v=19"></script>
 </body>
 
 </html>

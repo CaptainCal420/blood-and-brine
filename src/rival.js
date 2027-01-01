@@ -19,10 +19,11 @@ export class Rival {
     try { $('rv-coach').checked = localStorage.getItem('bb-coach') !== '0'; $('rv-voice').checked = localStorage.getItem('bb-voice') !== '0'; } catch { /* private mode */ }
     $('rv-coach').onchange = e => { try { localStorage.setItem('bb-coach', e.target.checked ? 1 : 0); } catch { /* private mode */ } };
     $('rv-voice').onchange = e => { try { localStorage.setItem('bb-voice', e.target.checked ? 1 : 0); } catch { /* private mode */ } if (!e.target.checked) this.hush(); };
-    try { const s = document.querySelector(`[name=style][value="${localStorage.getItem('bb-style')}"]`); if (s) s.checked = true; } catch { /* private mode */ }
-    for (const r of document.querySelectorAll('[name=style]')) r.onchange = () => { try { localStorage.setItem('bb-style', r.value); } catch { /* private mode */ } };
+    try { const s = localStorage.getItem('bb-style') === 'three' && document.querySelector('[name=mode][value=three]'); if (s) s.checked = true; } catch { /* private mode */ }
+    for (const r of $('rivalpick').querySelectorAll('input')) r.onchange = () => { try { localStorage.setItem('bb-style', r.value); } catch { /* private mode */ } };
     this.study = false; this.turnAt = 0; this.nagged = false;
     $('rv-hint').onclick = () => { this.hint(); $('rv-hint').blur(); };
+    $('rv-undo').onclick = () => { this.takeBack(); $('rv-undo').blur(); };
     $('rv-back').onclick = () => this.answer(true);
     $('rv-on').onclick = () => this.answer(false);
     $('rv-review').onclick = () => { $('over').hidden = true; this.open(this.last); };
@@ -66,14 +67,18 @@ export class Rival {
       this.setSkill({ label: `Matched: ~${elo} Elo (Live Adaptive)` });
       n.textContent = `Ready — Captain Calico will coach you & match your skill (~${elo} Elo) right in your browser.`;
     } else {
-      n.textContent = 'He is asleep. Start the voice assistant to play him.';
+      n.textContent = "He's asleep, so you'd be playing the computer. Start the voice assistant to wake him.";
     }
     // On localhost, disable only if voice service is offline (preserves local service test); on GitHub Pages always keep enabled!
-    for (const r of $('rivalpick').querySelectorAll('input')) r.disabled = HERE && !h;
+    for (const r of $('rivalpick').querySelectorAll('input')) {
+      r.disabled = HERE && !h;
+      if (r.disabled && r.checked) { this.wanted = r; document.querySelector('[name=mode][value=w]').checked = true; } // asleep: Stockfish stands in
+    }
+    if (h && this.wanted) { if (document.querySelector('[name=mode]:checked').value === 'w') this.wanted.checked = true; this.wanted = null; }
     if ((h || !HERE) && this.q.has('calico')) {
       const side = this.q.get('calico'); this.q.delete('calico');
-      const r = document.querySelector(`[name=mode][value="${side === 'b' ? 'cb' : 'cw'}"]`);
-      if (r) r.checked = true;
+      document.querySelector(`[name=side][value=${side === 'b' ? 'b' : 'w'}]`).checked = true;
+      const now = document.querySelector('[name=mode]:checked').value; if (now !== 'three') document.querySelector('[name=mode][value=study]').checked = true;
     }
     if (h && this.q.has('review')) {
       const id = this.q.get('review'); this.q.delete('review');
@@ -83,15 +88,22 @@ export class Rival {
     return !!h;
   }
   begin() {
-    this.study = document.querySelector('[name=style]:checked').value === 'study'; if (this.study) $('rv-coach').checked = true; // studying without the coach would be just playing
+    this.bests = 0; this.study = document.querySelector('[name=mode]:checked').value !== 'three'; if (this.study) $('rv-coach').checked = true; // studying without the coach would be just playing
     $('rv-back').textContent = this.study ? 'Rewind' : 'Take it back'; this.turnAt = performance.now(); this.nagged = false;
     this.backs = this.study ? Infinity : 3; this.used = 0; this.asked = 0; this.last = null; this.localMoments = []; this.clue = this.missed = this.cheer = this.pause = null; this.streak = 0;
     this.settle(false); this.hush(); this.panel();
     if (this.on) {
       this.text(this.study ? "Study game. Slip up and I'll show you the better move, then you can rewind and play it." : 'Three take-backs, captain. Spend them wisely.');
-      if (this.up) this.talk({ kind: 'hello' });
+      this.greeted = false; if (this.up) this.greet();
       else this.browserSay("Sit down, captain. Let's see your steel—I'll match your skill as we play.");
     }
+  }
+  /** His hello. If he was still waking up it is said as soon as he can. */
+  async greet() {
+    if (this.greeted || this.greeting) return; this.greeting = true;
+    const got = await this.fetchTalk({ kind: 'hello' }); this.greeting = false;
+    if (got && got.wav) this.greeted = true;
+    if (got && !this.playing && this.g.chess.history().length < 3) this.play(got);
   }
   panel() {
     if (this.off) return;
@@ -101,6 +113,7 @@ export class Rival {
     $('rv').classList.toggle('review', !!this.reviewing);
     $('rv-left').textContent = this.reviewing ? '' : this.study ? 'Study: rewind as often as you like' : `Take-backs left: ${this.backs}`;
     $('rv-hint').disabled = !this.g.human() || this.g.over;
+    $('rv-undo').disabled = this.g.over || (!this.study && !this.backs) || this.g.chess.history().length < (this.g.mode === 'b' ? 2 : 1);
   }
   text(t) { $('rv-text').textContent = t; }
   browserSay(t) {
@@ -135,7 +148,9 @@ export class Rival {
     const better = r.better?.move || (r.marks && r.marks.good.join('')) || '';
     const told = await this.verdict(r.loss, r.talk, !!r.offer, better, r.better?.why);
     if (ep !== this.g.epoch) return false;
-    const t = told && !(r.talk && /^(took|check)$/.test(r.talk.kind)) ? null : r.talk, late = t && /^(took|check)$/.test(t.kind);
+    await this.found(told ? null : r.best);
+    if (ep !== this.g.epoch) return false;
+    const t = told && !(r.talk && (r.talk.late || /^(took|check)$/.test(r.talk.kind))) ? null : told && r.talk.then && r.talk.kind === 'say' ? { ...r.talk, text: r.talk.then, then: '' } : r.talk, late = t && (t.late || /^(took|check)$/.test(t.kind));
     this.after = late ? this.fetchTalk(t) : null;
     if (t && !late) this.talk(t);
     const ask = r.offer || this.second; this.second = '';
@@ -171,6 +186,8 @@ export class Rival {
       if (replyUci && !ch.isGameOver()) { try { replyObj = ch.move({ from: replyUci.slice(0, 2), to: replyUci.slice(2, 4), promotion: replyUci[4] }); ch.undo(); } catch { /* ignore */ } }
 
       const floor = this.study && $('rv-coach').checked ? 85 : 190, offering = loss >= floor && bestMoveObj && $('rv-coach').checked && this.backs > 0, told = await this.verdict(loss, null, offering, bestUci);
+      if (ep !== this.g.epoch) return false;
+      await this.found(!told && bestUci && last.from + last.to + (last.promotion || '') === bestUci ? 'best' : null);
       if (ep !== this.g.epoch) return false;
       const second = this.second; this.second = '';
       if (second && await this.askBack(second, this.only(bestUci), bestUci, ep) !== false) return false;
@@ -222,13 +239,23 @@ export class Rival {
     if (words) { this.g.marksRv = this.only(better); this.g.paint(); this.keep(2, better); }
     return true;
   }
-  /** The Undo button, the U key and "take it back". With three take-backs it costs one. */
-  takeBack() {
+  /** His Take back button, Undo, the U key and "take it back". Free when studying; with three take-backs it costs one. */
+  async takeBack() {
     if (this.choose) return this.answer(true);
-    if (!this.on || this.study) return this.g.undo();
-    if (this.g.busy || this.g.over || this.g.chess.history().length < (this.g.mode === 'b' ? 2 : 1)) return;
-    if (!this.backs) return this.text('No take-backs left. You live with that one.');
-    this.backs--; this.used++; this.g.undo(); this.panel();
+    const g = this.g; if (!this.on) return g.undo();
+    if (g.over || this.taking) return;
+    if (g.busy) { // a piece is still moving: do it the moment it lands
+      const ep = g.epoch; this.taking = true; if (g.dir.active) g.dir.skip();
+      for (let i = 0; g.busy && ep === g.epoch && i < 200; i++) await new Promise(r => setTimeout(r, 50));
+      this.taking = false; if (g.busy || ep !== g.epoch || g.over) return;
+    }
+    if (g.chess.history().length < (g.mode === 'b' ? 2 : 1)) return;
+    if (!this.study) { if (!this.backs) return this.text('No take-backs left. You live with that one.'); this.backs--; }
+    this.used++; this.bests = 0; this.after = null; this.hush();
+    const h = g.chess.history({ verbose: true }), mine = h.filter(m => m.color === g.mode).pop();
+    await g.undo(); this.turnAt = performance.now(); this.nagged = false; this.panel();
+    this.text(this.study ? 'Taken back. Have another look.' : `Taken back. ${this.backs} left.`);
+    const p = mine && g.at(mine.from); if (p) g.vfx.ring(p.pos.clone().setY(.08), 0x7fd4ff, 2.2, .6);
   }
   /** What the last hint had in mind, so the next move can be judged against it. */
   keep(stage, move) {
@@ -261,6 +288,14 @@ export class Rival {
     this.praise(fine ? 'alsogood' : 'notit', `${fine ? 'Not the one I meant, but every bit as good.' : 'Not the one I had in mind.'} I was thinking ${mvWords(m)}.`, mvWords(m));
     const c = this.cheer; this.cheer = null; await c;
     return true;
+  }
+  /** The best move, found with no hint. 'only': it was the one good move there. Counts how many in a row. */
+  async found(best) {
+    if (!best || !$('rv-coach').checked) { if (!best) this.bests = 0; return; }
+    const h = this.g.chess.history({ verbose: true }), m = h[h.length - 1], only = best === 'only'; if (!m) return;
+    this.bests = (this.bests || 0) + 1;
+    this.show(only ? 'big' : 'got', only ? 'Brilliant!' : 'Best move!', this.bests > 1 ? `${this.bests} in a row, no hints` : only ? 'The only good move there, and you found it' : 'You found it yourself', m.to);
+    this.cheer = null; await new Promise(r => setTimeout(r, only ? 1300 : 800)); // a moment to enjoy it
   }
   /** A bad move gets the opposite of a cheer: red, smoke, a rumble and the crew jeering. Only while he is coaching. */
   scold(loss, talk, offered, words) {
@@ -350,13 +385,15 @@ export class Rival {
   }
   // ---- what he hears and says
   async listen() {
-    if (!this.on || !this.up || document.hidden) return;
+    if (!this.on || document.hidden) return;
+    if (!this.up) { if (HERE && !(this.tick = ((this.tick || 0) + 1) % 4)) await this.ask('/hello', {}, 3000); return; } // he may have been restarted: keep knocking
+    if (!this.greeted && this.g.chess.history().length < 2) this.greet();
     // Only a turn that really has dragged on gets a word about it, and only once.
     if (!this.nagged && this.g.human() && !this.g.busy && !this.g.over && !this.choose && !this.playing && performance.now() - this.turnAt > (this.study ? 150 : 90) * 1000) { this.nagged = true; this.talk({ kind: this.study ? 'stuck' : 'slow' }); }
     const r = await this.ask('/orders', this.g.busy || this.waiting ? {} : { moves: this.uci(), you: this.g.mode }, 4000);
     for (const o of (r && r.orders) || []) {
       if (o === 'hint') this.hint();
-      else if (o === 'back') { if (this.choose) this.answer(true); else if (this.g.human() && !this.g.busy) this.takeBack(); }
+      else if (o === 'back') { if (this.choose) this.answer(true); else this.takeBack(); }
       else if (o === 'on') this.answer(false);
       else if (this.g.human() && !this.g.busy) this.g.play({ from: o.slice(0, 2), to: o.slice(2, 4), promotion: o[4] });
     }
@@ -372,7 +409,9 @@ export class Rival {
     if (!r) return;
     this.text(r.text);
     const A = this.g.audio;
-    if (!$('rv-voice').checked || !r.wav || !A.ctx || A.ctx.state !== 'running') return;
+    if (!$('rv-voice').checked || !r.wav || !A.ctx) return;
+    if (A.ctx.state !== 'running') await Promise.race([A.ctx.resume().catch(() => {}), new Promise(r => setTimeout(r, 500))]);
+    if (A.ctx.state !== 'running') return;
     const b = await A.ctx.decodeAudioData(Uint8Array.from(atob(r.wav), c => c.charCodeAt(0)).buffer);
     this.hush();
     const s = this.playing = A.ctx.createBufferSource();

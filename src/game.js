@@ -7,8 +7,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Chess } from 'chess.js';
-import { Net } from './net.js?v=14';
-import { Rival, CALICO } from './rival.js?v=6';
+import { Net } from './net.js?v=15';
+import { Rival, CALICO } from './rival.js?v=7';
 import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js';
 import { VFX } from './vfx.js?v=2';
 import { World } from './world.js?v=5';
@@ -178,7 +178,7 @@ class Game {
     for (const m of moves) { const r = this.chess.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }); if (r.captured) this.kills[r.color].push(r.captured); this.lastMove = r; } this.setup(); this.audio.setStage(this.kills.w.length + this.kills.b.length >= 3 ? 1 : 0); if (this.chess.isGameOver()) this.finish();
   }
   /** Back to the start screen. */
-  quit() { $('over').hidden = true; $('go').textContent = 'Draw blades'; document.querySelector('[name=mode][value=w]').checked = true; this.newGame('2'); $('start').hidden = false; }
+  quit() { $('over').hidden = true; $('go').textContent = 'Draw blades'; const st = document.querySelector('[name=mode][value=study]'), now = document.querySelector('[name=mode]:checked'); if (now.value === 'o') (st.disabled ? document.querySelector('[name=mode][value=w]') : st).checked = true; this.newGame('2'); $('start').hidden = false; }
   // ------------------------------------------------------------ turns
   human() { return this.mode === '2' || this.mode === this.chess.turn(); }
   async next() {
@@ -224,7 +224,7 @@ class Game {
     $('gore').onchange = e => { this.setGore(e.target.value); save(); }; $('kc').onchange = e => { this.dir.speedMode = e.target.value; save(); }; $('lvl').onchange = e => { this.level = +e.target.value; save(); this.rival.panel(); }; $('quality').onchange = e => { this.setQuality(e.target.value); this.resize(); save(); }; $('marks').onchange = e => { this.setMarks(e.target.value); this.reframe(); e.target.blur(); save(); }; this.saveSettings = save;
     $('home').onclick = () => { this.home(); $('home').blur(); }; $('hide').onclick = () => this.bare(true); $('show').onclick = () => this.bare(false);
     $('more').onclick = () => { const d = $('drawer'); d.hidden = !d.hidden; $('more').setAttribute('aria-expanded', !d.hidden); }; $('v-chat').oninput = e => this.net.volume(+e.target.value); for (const k of ['master', 'music', 'sfx', 'voice']) { const i = $('v-' + k); i.value = this.audio.vol[k]; i.oninput = () => { this.audio.setVol(k, +i.value); save(); }; } $('score').onchange = e => { this.audio.setMode(e.target.value); $('stems').hidden = e.target.value !== 'custom'; }; for (const i of document.querySelectorAll('[data-stem]')) i.onchange = () => i.files[0] && this.audio.loadStem(+i.dataset.stem, i.files[0]).catch(() => { i.value = ''; alertLine('That file could not be decoded as audio.'); }); const alertLine = t => { $('status').textContent = t; };
-    $('go').onclick = () => { this.audio.start(); $('start').hidden = true; if (document.querySelector('[name=mode]:checked').value === 'o') return this.net.enter(); this.started = true; let m = document.querySelector('[name=mode]:checked').value; if (m[0] === 'c') { m = m[1]; $('lvl').value = this.level = CALICO; save(); } else if (this.level === CALICO) { $('lvl').value = this.level = 2; save(); } this.newGame(m); }; $('again').onclick = () => { if (this.net.on) return this.net.rematch(); $('over').hidden = true; this.newGame(); }; $('look').onclick = () => { $('over').hidden = true; if (this.endings.on) { this.endings.restore(); this.dir.marks(true); this.view(this.pov); } }; $('skip').onclick = () => { this.dir.skip(); $('skip').blur(); };
+    $('go').onclick = () => { this.audio.start(); $('start').hidden = true; if (document.querySelector('[name=mode]:checked').value === 'o') return this.net.enter(); this.started = true; let m = document.querySelector('[name=mode]:checked').value; if (m === 'study' || m === 'three') { m = document.querySelector('[name=side]:checked').value; $('lvl').value = this.level = CALICO; save(); } else if (this.level === CALICO) { $('lvl').value = this.level = 2; save(); } this.newGame(m); }; $('again').onclick = () => { if (this.net.on) return this.net.rematch(); $('over').hidden = true; this.newGame(); }; $('look').onclick = () => { $('over').hidden = true; if (this.endings.on) { this.endings.restore(); this.dir.marks(true); this.view(this.pov); } }; $('skip').onclick = () => { this.dir.skip(); $('skip').blur(); };
     $('order').onsubmit = async e => { e.preventDefault(); const i = $('san'); if (!this.started || !this.human() || this.busy) return; const ok = await this.play(i.value.trim()); i.classList.toggle('bad', !ok); if (ok) i.value = ''; }; $('san').oninput = () => $('san').classList.remove('bad');
   }
   setGore(v) { this.goreLevel = v; const b = v === 'brutal'; this.vfx.gore = b ? 1 : .22; this.world.decals.on = b; this.world.decals.bloodL.m.visible = b; this.gibs.max = b ? 90 : 0; if (!b) this.gibs.trim(); }

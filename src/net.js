@@ -129,7 +129,7 @@ export class Net {
     if (this.saved && (!j || j === this.saved.code)) this.offer('Rejoin the battle'); else if (j) { this.saved = null; this.offer('Join the battle'); }
     setInterval(() => this._beat(), BEAT);
   }
-  offer(t) { this.goText = t; document.querySelector('[name=mode][value=o]').checked = true; }
+  offer(t) { this.goText = t; document.querySelector('[name=mode][value=o]').checked = true; document.getElementById('ways').open = true; }
   // ------------------------------------------------------------ session
   save() { if (this.on) try { sessionStorage.setItem(KEY, JSON.stringify({ host: this.host, code: this.code, token: this.token, friend: this.friend, n: this.n, color: this.color, moves: this.moves, end: this.end, result: this.result })); } catch { /* private mode */ } }
   /** The start button, with "Play a friend online" chosen. */
