@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, onBoard, sqToPos, canvas, canvasTex, GRAV, WATER_Y } from './util.js';
 import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js';
-import { steed, SADDLE } from './steeds.js';
-const PI = Math.PI, RIDE = { horse: .88, man: .77, thR: [-1.0, .1, -.62], thL: [-1.0, -.1, .62], shR: [1.25, 0, .3], shL: [1.25, 0, -.3], armR: [-.55, .12, -.14], armL: [-.55, -.12, .14], foreR: [-.95, .3, 0], foreL: [-.95, -.3, 0] }; // knights ride on the board and fight on foot in the kill-cams
+import { steed, SADDLE, Mount } from './steeds.js?v=2';
+const PI = Math.PI, RIDE = { horse: .88, man: .77, film: { horse: 1.22, man: 1 }, thR: [-1.0, .1, -.62], thL: [-1.0, -.1, .62], shR: [1.25, 0, .3], shL: [1.25, 0, -.3], armR: [-.55, .12, -.14], armL: [-.55, -.12, .14], foreR: [-.95, .3, 0], foreL: [-.95, -.3, 0] }; // knights ride on the board and fight on foot in the kill-cams
 export { materials };
 // ---------- poses. Joint eulers (YXZ); wR/wL are weapon directions in body space.
 const P0 = { hip: [0, 0, 0], body: [0, 0, 0], lower: [0, 0, 0], upper: [0, 0, 0], head: [0, 0, 0], armR: [0, 0, -.12], armL: [0, 0, .12], foreR: [-.2, 0, 0], foreL: [-.2, 0, 0], thR: [0, 0, -.06], thL: [0, 0, .06], shR: [0, 0, 0], shL: [0, 0, 0], wR: [0, .2, 1], wL: [0, .2, 1] };
@@ -107,8 +107,8 @@ export class Piece {
     this.mark = glyphSprite(color, type); this.mark.position.y = t.bastion ? 3.3 : 2.1 * t.scale + 1.1 + (type === 'k' ? .15 : 0); this.root.add(this.mark); this.plate = standTop(color, type); this.root.add(this.plate); this.classicTile = classicTop(color, type); this.root.add(this.classicTile);
     this.hit = new THREE.Mesh(new THREE.CylinderGeometry(.6, .7, 2.2, 8), new THREE.MeshBasicMaterial({ visible: false })); this.hit.position.y = 1.1; this.hit.userData.piece = this; this.root.add(this.hit); this.muzzleO = null;
   }
-  /** Into the saddle for the board, or down on his feet for the kill-cams. */
-  mount(on) { if (!this.steed || this.up === on) return; this.up = on; this.steed.visible = on; this.j.body.scale.setScalar(on ? RIDE.man / this.t.scale : 1); if (this.stowed) this.rest = on ? this.saddled ||= structuredClone({ ...this.calm, armR: RIDE.armR, armL: RIDE.armL, foreR: RIDE.foreR, foreL: RIDE.foreL }) : this.calm; this.resetPose(); }
+  /** Into the saddle for the board (true), onto the jointed horse to fidget on the board ('act') or at full size to make a kill ('film'), or down on his feet (false) to be killed. */
+  mount(on) { if (!this.steed || this.up === on) return; this.up = on; const film = on === 'film', s = this.t.scale; this.steed.visible = on === true; if (on && on !== true) { if (!this.horse) { this.horse = new Mount(this.color); this.rig.add(this.horse.g); } this.horse.g.scale.setScalar((film ? RIDE.film : RIDE).horse / s); } if (this.horse) this.horse.g.visible = !!on && on !== true; this.j.body.scale.setScalar(on ? (film ? RIDE.film.man : RIDE.man) / s : 1); if (this.stowed) this.rest = on ? this.saddled ||= structuredClone({ ...this.calm, armR: RIDE.armR, armL: RIDE.armL, foreR: RIDE.foreR, foreL: RIDE.foreL }) : this.calm; this.resetPose(); }
   /** Weapons away (true) while the board is in play, or in hand (false) for the cinematics. */
   stow(on) {
     if (on === this.stowed) return; this.stowed = on; this.rest = on ? (this.up && this.saddled) || this.calm : this.armed;
@@ -164,7 +164,7 @@ export class Piece {
     const J = this.j, has = n => !this.gone.has(n);
     J.body.position.fromArray(pose.hip); J.body.rotation.set(...pose.body);
     for (const n of ['lower', 'upper', 'head', 'armR', 'armL', 'foreR', 'foreL', 'thR', 'thL', 'shR', 'shL']) if (has(n)) J[n].rotation.set(...pose[n]);
-    if (this.up) { const s = this.t.scale; J.body.position.y += (SADDLE[0] * RIDE.horse + .07 - RIDE.man) / s; J.body.position.z += SADDLE[1] * RIDE.horse / s; for (const n of ['thR', 'thL', 'shR', 'shL']) if (has(n)) J[n].rotation.set(...RIDE[n]); }
+    if (this.up) { const s = this.t.scale, film = this.up === 'film', R = film ? RIDE.film : RIDE, at = this.up === true ? V3(0, ...SADDLE) : this.horse.seat(); J.body.position.y += (at.y * R.horse + .07 - R.man) / s; J.body.position.z += at.z * R.horse / s; for (const n of ['thR', 'thL', 'shR', 'shL']) if (has(n)) J[n].rotation.set(...RIDE[n]); }
     if (has('upper')) for (const [w, f, a] of [['wR', 'foreR', 'armR'], ['wL', 'foreL', 'armL']]) if (has(w) && has(a) && !this.stowed) this._aim(w, [a, f], pose[w]);
     if (pose.ik && !this.stowed && has('armL') && has('armR') && has('upper') && has('wR')) this._ik(pose);
   }

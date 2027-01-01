@@ -1,4 +1,4 @@
-// What the knights ride on the board: a white Navy charger, and a black horse in a skull mask for the pirates. In the kill-cams they fight on foot.
+// What the knights ride on the board: a white Navy charger, and a black horse in a skull mask for the pirates. The board uses one solid rearing horse; the kill-cams use a jointed one (Mount) that can gallop, rear and stamp.
 import * as THREE from 'three';
 import { Part, inst, C, HAT, cyl, sph, cone, tor } from './models.js';
 import { E, K, M2, sculpt, line, sheet } from './sculpt.js';
@@ -11,13 +11,13 @@ const lock = (a, b, c, r, sq = .5) => { const g = new THREE.TubeGeometry(new THR
 const HEAD = [E(0, 2.03, .43, .15, .17, .19), K(0, 2.0, .5, 0, 1.74, .92, .135, .088), E(0, 1.71, .95, .088, .085, .09), M2(E(.065, 1.93, .5, .085, .13, .12)), M2(K(.09, 2.07, .5, .075, 1.92, .76, .04, .025)), M2(E(.045, 1.745, 1.02, .018, .026, .022, { sub: 1, k: .015 })), K(-.07, 1.665, .985, .07, 1.665, .985, .008, .008, { sub: 1, k: .012 })];
 const NECK = run([[0, 1.18, .12, .29], [0, 1.45, .16, .235], [0, 1.72, .2, .185], [0, 1.95, .32, .15]]);
 const ears = (p, col, inn) => p.two(lock([.075, 2.15, .36], [.1, 2.3, .34], [.085, 2.44, .39], .07, .7), col, 'k').two(lock([.08, 2.17, .39], [.1, 2.29, .375], [.087, 2.39, .405], .04, .6), inn, 'm');
-function charger(o) {
+function charger(o, legs = true) {
   const p = new Part(), { coat, mane, hoof, cloak, trim } = o;
   const body = [...HEAD, ...NECK, E(0, 1.18, .13, .27, .3, .27), K(0, 1.08, .02, 0, .86, -.34, .285, .29), E(0, .84, -.42, .285, .3, .3),
-    M2(K(.16, .8, -.4, .19, .52, -.2, .19, .125)), M2(K(.19, .52, -.2, .19, .33, -.5, .115, .062)), M2(K(.19, .33, -.5, .19, .1, -.4, .06, .05)), // hind legs, braced
-    ...run([[.16, 1.12, .25, .14], [.18, 1.12, .62, .088], [.18, .84, .68, .056], [.18, .74, .6, .05]]), ...run([[-.16, 1.16, .25, .14], [-.18, 1.3, .62, .088], [-.18, 1.06, .78, .056], [-.18, .95, .72, .05]])]; // forelegs pawing the air
+    ...(legs ? [M2(K(.16, .8, -.4, .19, .52, -.2, .19, .125)), M2(K(.19, .52, -.2, .19, .33, -.5, .115, .062)), M2(K(.19, .33, -.5, .19, .1, -.4, .06, .05)), // hind legs, braced
+    ...run([[.16, 1.12, .25, .14], [.18, 1.12, .62, .088], [.18, .84, .68, .056], [.18, .74, .6, .05]]), ...run([[-.16, 1.16, .25, .14], [-.18, 1.3, .62, .088], [-.18, 1.06, .78, .056], [-.18, .95, .72, .05]])] : [M2(E(.14, .82, -.4, .18, .22, .22)), M2(E(.14, 1.1, .24, .15, .18, .16))])]; // forelegs pawing the air
   p.add(sculpt(body, { res: B, k: .07, tint: (x, y, z) => { const m = z > .86 && y < 1.82 ? .62 : 1, l = y < .42 || (z > .5 && y < 1.2) ? .84 : 1; return [m * l, m * l, m * l * 1.03]; } }), coat, 'k'); ears(p, coat, o.ear);
-  p.two(cyl(.058, .082, .1, 14), hoof, 'k', [.19, .05, -.385]).add(cyl(.052, .076, .1, 14), hoof, 'k', [.18, .69, .565], [.6, 0, 0]).add(cyl(.052, .076, .1, 14), hoof, 'k', [-.18, .9, .685], [.6, 0, 0]);
+  if (legs) p.two(cyl(.058, .082, .1, 14), hoof, 'k', [.19, .05, -.385]).add(cyl(.052, .076, .1, 14), hoof, 'k', [.18, .69, .565], [.6, 0, 0]).add(cyl(.052, .076, .1, 14), hoof, 'k', [-.18, .9, .685], [.6, 0, 0]);
   if (o.skull) skull(p); else p.two(sph(.034), 0x120c0a, 's', [.138, 2.015, .545]).two(sph(.01), 0xffffff, 'g', [.163, 2.03, .562]);
   for (let i = 0; i < 9; i++) { const t = i / 8, y = 2.17 - t * .86, z = .27 - Math.sin(t * 2.2) * .12 - t * .06, s = i % 2 ? 1 : -1; p.add(lock([s * .02, y, z + .05], [s * .05, y + .02, z - .17], [s * .09, y - .2, z - .27], .1, .75), mane, 'm'); }
   p.add(lock([0, 2.2, .42], [.02, 2.16, .6], [.03, 1.98, .67], .06, .8), mane, 'm');
@@ -47,3 +47,35 @@ const T = {};
 /** color 'w' pirates, 'b' Navy. Faces +z; the saddle is at SADDLE. */
 export const SADDLE = [1.4, -.3];
 export function steed(color) { return inst(T[color] ||= charger(color === 'w' ? PIRATE : NAVY).tpl()); }
+
+// ---- the jointed horse
+const HIP = [0, .84, -.42], HOCK = .4, KNEE = .38;
+/** One leg in two pieces, hanging straight down from its joint. */
+const leg = (o, hind) => {
+  const a = new Part(), b = new Part(), t = { res: B, k: .05 }; a.add(sculpt(hind ? [K(0, .02, 0, 0, -HOCK, .0, .165, .075), E(0, -.1, .04, .14, .2, .16)] : [K(0, .02, 0, 0, -KNEE, 0, .125, .07), E(0, -.08, .03, .11, .15, .12)], t), o.coat, 'k');
+  b.add(sculpt([K(0, 0, 0, 0, -.28, 0, .072, .05), E(0, -.31, .01, .058, .05, .062)], { ...t, tint: () => [.82, .82, .84] }), o.coat, 'k').add(cyl(.056, .084, .1, 14), o.hoof, 'k', [0, -.38, .015]); return [a.tpl(), b.tpl()];
+};
+const J = {}, parts = c => J[c] ||= (o => ({ body: charger(o, false).tpl(), fore: leg(o, false), hind: leg(o, true) }))(c === 'w' ? PIRATE : NAVY);
+/** pitch: nose down from the rearing build (.42 is level). y: lift. Legs are [swing, bend]; negative swing reaches forward. */
+export const GAIT = {
+  stand: { pitch: .42, y: 0, fr: [-.42, .0], fl: [-.42, .0], hr: [-.42, 0], hl: [-.42, 0] },
+  board: { pitch: 0, y: 0, fr: [-1.35, 1.5], fl: [-1.3, 1.4], hr: [-.42, .78], hl: [-.42, .78] },
+  rear: { pitch: -.22, y: -.04, fr: [-1.35, 1.35], fl: [-.95, 1.5], hr: [-.18, .5], hl: [.1, .3] },
+  coil: { pitch: .3, y: -.14, fr: [-.5, .7], fl: [-.3, .6], hr: [-.95, .85], hl: [-.85, .8] },
+  fly: { pitch: .26, y: .1, fr: [-1.5, .9], fl: [-1.35, 1.1], hr: [.5, .35], hl: [.35, .5] },
+  stamp: { pitch: .62, y: .02, fr: [-.62, 0], fl: [-.55, .05], hr: [-.4, 0], hl: [-.55, .1] }
+};
+/** A gallop at phase a (radians, one stride per turn). */
+export const gallop = a => { const f = (d, s) => [-.5 + s * .85 * Math.cos(a + d), .15 + Math.max(0, Math.sin(a + d)) * 1.25]; return { pitch: .42 + .13 * Math.sin(a + .6), y: .1 + .13 * Math.sin(a - .7), fr: f(0, 1), fl: f(-.55, 1), hr: f(PI * .95, .9), hl: f(PI * .95 - .5, .9) }; };
+export const blendGait = (a, b, k) => { const o = {}; for (const n in a) o[n] = Array.isArray(a[n]) ? a[n].map((v, i) => v + (b[n][i] - v) * k) : a[n] + (b[n] - a[n]) * k; return o; };
+export const warm = () => { parts('w'); parts('b'); };
+export class Mount {
+  constructor(color) {
+    const T = parts(color), g = this.g = new THREE.Group(), t = this.torso = new THREE.Group(); t.position.set(...HIP); g.add(t); const b = inst(T.body); b.position.set(-HIP[0], -HIP[1], -HIP[2]); t.add(b); this.legs = {};
+    for (const [n, x, y, z, q] of [['fr', -.155, 1.12, .25, T.fore], ['fl', .155, 1.12, .25, T.fore], ['hr', -.155, .84, -.4, T.hind], ['hl', .155, .84, -.4, T.hind]]) { const u = inst(q[0]), d = inst(q[1]); u.position.set(x - HIP[0], y - HIP[1], z - HIP[2]); d.position.y = n[0] === 'h' ? -HOCK : -KNEE; u.add(d); t.add(u); this.legs[n] = [u, d]; } this.set(GAIT.stand);
+  }
+  set(p) { this.pose = p; this.torso.rotation.x = p.pitch; this.torso.position.y = HIP[1] + p.y; for (const n in this.legs) { this.legs[n][0].rotation.x = p[n][0]; this.legs[n][1].rotation.x = p[n][1]; } }
+  /** Where the saddle is now, in the horse's own space. */
+  seat(v = new THREE.Vector3()) { const c = Math.cos(this.pose.pitch), s = Math.sin(this.pose.pitch), y = SADDLE[0] - HIP[1], z = SADDLE[1] - HIP[2]; return v.set(0, HIP[1] + this.pose.y + y * c - z * s, HIP[2] + y * s + z * c); }
+  hoof(n, v = new THREE.Vector3()) { const o = this.legs[n][1]; o.updateWorldMatrix(true, false); return v.set(0, -.4, 0).applyMatrix4(o.matrixWorld); }
+}

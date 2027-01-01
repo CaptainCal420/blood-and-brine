@@ -12,11 +12,11 @@ import { Rival, CALICO } from './rival.js?v=9';
 import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js';
 import { VFX } from './vfx.js?v=2';
 import { World } from './world.js?v=6';
-import { GameAudio } from './audio.js?v=2';
-import { Piece, Gibs } from './pieces.js?v=7';
-import { Antics } from './antics.js?v=2';
+import { GameAudio } from './audio.js?v=3';
+import { Piece, Gibs } from './pieces.js?v=8';
+import { Antics } from './antics.js?v=3';
 import { Board2D } from './board2d.js?v=6';
-import { Director, EXECUTIONS } from './cutscenes.js?v=3';
+import { Director, EXECUTIONS } from './cutscenes.js?v=4';
 import { Endings, ENDINGS } from './endings.js';
 
 const $ = s => document.getElementById(s), VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, GL = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }, V = '\uFE0E';
