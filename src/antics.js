@@ -1,8 +1,8 @@
 // What the pawns get up to while nobody is looking: the deckhands slack off, the marines keep up appearances. One of each crew at a time.
 import * as THREE from 'three';
 import { V3, rand, clamp } from './util.js';
-import { GAIT, blendGait } from './steeds.js?v=3';
-import { Part, inst, C, cyl, sph, tor } from './models.js?v=2';
+import { GAIT, blendGait } from './steeds.js?v=4';
+import { Part, inst, C, cyl, sph, tor } from './models.js?v=3';
 const PI = Math.PI, st = (a, b, x) => { const k = clamp((x - a) / (b - a)); return k * k * (3 - 2 * k); }, hold = (a, b, c, d, x) => st(a, b, x) * (1 - st(c, d, x)), DOWN = V3(0, -1, 0), UP = V3(0, 1, 0), lathe = (p, n = 18) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(...q)), n);
 const MAKE = {
   rum: () => new Part().add(lathe([[0, -.13], [.07, -.13], [.078, -.1], [.078, .05], [.05, .1], [.026, .13], [.024, .22], [.034, .225], [.034, .25], [0, .25]]), 0x2f6b2a, 's').add(new THREE.CylinderGeometry(.08, .08, .09, 18, 1, true), 0xe8d6a8, 'm', [0, -.03, 0]),

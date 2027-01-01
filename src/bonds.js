@@ -1,5 +1,7 @@
 // Who is close to whom, what they say to each other, and how they take it when somebody dies. Clips: quips/s_<id>.mp3
-import { ease, clamp } from './util.js';
+import { ease, clamp } from './util.js'; import { circle } from './career.js?v=1';
+import { CALL, MOURN, PRAISE, THANKS, PAL, AYE, LONE, LOVE, LOSS, banterClips } from './banter.js?v=1';
+const F8 = 'abcdefgh';
 /** Best mates among the pawns, by starting file, both ways round. */
 const PAIRS = { w: ['ah', 'bf', 'cd', 'eg'], b: ['ah', 'bc', 'dg', 'ef'] };
 export const MATES = { w: {}, b: {} }; for (const c of 'wb') for (const [x, y] of PAIRS[c]) { MATES[c][x] = y; MATES[c][y] = x; }
@@ -46,9 +48,11 @@ export const TALK = [
 /** 'wf' is Mouse, 'wk' the pirate king: files stop at h, so the letters never clash. */
 const key = id => 'kq'.includes(id[1]) ? [id[0], id[1]] : [id[0], 'p', 'abcdefgh'.indexOf(id[1])];
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), KEEP = 20000;
-export const clipsOf = () => [...Object.keys(FEEL).flatMap(k => FEEL[k].map((t, i) => [`feel_${k}${i + 1}`, t])), ...Object.keys(GRIEF).flatMap(k => GRIEF[k].map((t, i) => [`grief_${k}${i + 1}`, t])), ...TALK.flatMap(([, a, , b], i) => [[`talk_${i + 1}a`, a], ...(b ? [[`talk_${i + 1}b`, b]] : [])])];
+export const clipsOf = () => [...Object.keys(FEEL).flatMap(k => FEEL[k].map((t, i) => [`feel_${k}${i + 1}`, t])), ...Object.keys(GRIEF).flatMap(k => GRIEF[k].map((t, i) => [`grief_${k}${i + 1}`, t])), ...TALK.flatMap(([, a, , b], i) => [[`talk_${i + 1}a`, a], ...(b ? [[`talk_${i + 1}b`, b]] : [])]), ...banterClips(MATES).map(x => x.slice(0, 2))];
+/** A written conversation only happens between friends, or a royal and their favourite. */
+const close = (B, a, b) => { if (a[0] !== b[0]) return false; if ('kq'.includes(a[1])) [a, b] = [b, a]; return 'kq'.includes(b[1]) ? B.pet(b) === a[1] : B.ring(a[0]).friends[a[1]].includes(b[1]); };
 export class Bonds {
-  constructor(quips) { this.q = quips; this.queue = []; this.feels = new Map(); this.looks = new Map(); this.used = []; this.turn = {}; this.pieces = []; }
+  constructor(quips) { this.q = quips; this.queue = []; this.feels = new Map(); this.looks = new Map(); this.used = []; this.turn = {}; this.pieces = []; this.rings = {}; this.career = null; }
   clear() { for (const P of this.feels.keys()) if (!P.busy) P.pos.y = 0; this.queue = []; this.feels.clear(); this.looks.clear(); }
   find(c, t, who) { return this.pieces.find(p => p.color === c && p.type === t && !p.dead && (who === undefined || p.who === who)); }
   who(id) { const [c, t, w] = key(id); return this.find(c, t, w); }
@@ -57,17 +61,41 @@ export class Bonds {
   /** V has been taken by A. Everybody close to either of them has feelings about it. */
   fell(V, A, pieces) {
     this.pieces = pieces.filter(p => p !== V && !p.dead); this.queue = []; const c = V.color, pawns = s => this.pieces.filter(p => p.type === 'p' && p.color === s), any = L => L[Math.floor(Math.random() * L.length)], F = 'abcdefgh', said = () => this.queue.length;
+    const was = this.pet(A.color + 'k'), mob = this.ring(c); this.refresh();
     if (V.type === 'p') {
-      const f = F[V.who], mate = this.find(c, 'p', F.indexOf(MATES[c][f])); for (const p of pawns(c)) this.feel(p, 'grief', p === mate ? 7 : 3.5);
-      for (const r of ['k', 'q']) if (PET[c + r] === f) { const R = this.find(c, r); if (R) { const G = GRIEF[c + r], i = this.turn[c + r] = ((this.turn[c + r] ?? Math.floor(Math.random() * G.length)) + 1) % G.length; this.feel(R, 'grief', 7); this.say(R, `grief_${c + r}${i + 1}`, G[i]); } }
-      if (mate) this.say(mate, `feel_${c + F[mate.who]}1`, FEEL[c + F[mate.who]][0]); else if (!said()) { const p = any(pawns(c)); if (p) this.say(p, `feel_${c + F[p.who]}2`, FEEL[c + F[p.who]][1]); }
+      const f = F[V.who], pals = mob.friends[f].map(x => this.find(c, 'p', F.indexOf(x))).filter(Boolean), mate = pals[0]; for (const p of pawns(c)) this.feel(p, 'grief', p === mate ? 7 : pals.includes(p) ? 5 : 2.5);
+      for (const r of ['k', 'q']) if (mob.pet[r] === f) { const k = c + r, R = this.find(c, r); if (R) { this.feel(R, 'grief', 7); if (PET[k] === f) { const G = GRIEF[k], i = this.turn[k] = ((this.turn[k] ?? Math.floor(Math.random() * G.length)) + 1) % G.length; this.say(R, `grief_${k}${i + 1}`, G[i]); } else this.say(R, r === 'k' && c === 'w' ? `loss_wk_${f}` : `loss_${k}`, r === 'k' && c === 'w' ? LOSS.wk[f] : LOSS[k]); } }
+      if (mate) { const m = F[mate.who]; if (MATES[c][m] === f) this.say(mate, `feel_${c + m}1`, FEEL[c + m][0]); else this.say(mate, `mate_${c + m + f}`, `${CALL[c + f]}! ${MOURN[c + m]}`); } else if (!said()) { const p = any(pawns(c)); if (p) this.say(p, `feel_${c + F[p.who]}2`, FEEL[c + F[p.who]][1]); }
     } else if (V.type === 'b' || V.type === 'n') { const T = this.find(c, V.type); if (T) { this.feel(T, 'grief', 7); this.say(T, `grief_${c + V.type}1`, GRIEF[c + V.type][0]); } }
-    const s = A.color, sad = said(); if (A.type === 'p') { for (const p of pawns(s)) this.feel(p, 'joy', p === A ? 3.2 : 2); const o = pawns(s).filter(p => p !== A), mate = o.find(p => F[p.who] === MATES[s][F[A.who]]), own = !o.length || Math.random() < .5, p = own ? this.pieces.includes(A) && A : mate || any(o); if (p && (!sad || this.q.talk === 'lots' || Math.random() < .5)) this.say(p, `feel_${s + F[p.who]}${own ? 4 : 3}`, FEEL[s + F[p.who]][own ? 3 : 2], { to: own ? null : A }); }
-    else if (A.type === 'b' || A.type === 'n') { const T = this.pieces.find(p => p !== A && p.key === A.key); this.feel(A, 'joy', 2); this.feel(T, 'joy', 2); }
+    const s = A.color, sad = said(), ours = this.ring(s); if (A.type === 'p') {
+      const a = F[A.who], K = this.find(s, 'k'), top = ours.known && ours.pet.k === a; for (const p of pawns(s)) this.feel(p, 'joy', p === A ? 3.2 : ours.friends[a].includes(F[p.who]) ? 2.6 : 1.6);
+      if (top && s === 'w' && K && sad < 2 && (was !== a || Math.random() < .5)) { this.say(K, `love_wk_${a}`, LOVE[a], { to: A }); this.say(A, `thx_w${a}`, THANKS['w' + a], { to: K }); }
+      else { const pals = pawns(s).filter(p => p !== A && ours.friends[a].includes(F[p.who])), own = !pals.length || Math.random() < .5, p = own ? this.pieces.includes(A) && A : any(pals); if (p && (!sad || this.q.talk === 'lots' || Math.random() < .5)) this.say(p, `feel_${s + F[p.who]}${own ? 4 : 3}`, FEEL[s + F[p.who]][own ? 3 : 2]); }
+    }
+    else { if (A.type === 'b' || A.type === 'n') { const T = this.pieces.find(p => p !== A && p.key === A.key); this.feel(A, 'joy', 2); this.feel(T, 'joy', 2); } if (!sad && ours.known && this.top(s) === A && Math.random() < .5) this.praise(s); }
+  }
+  /** Friends, favourites and standing for one colour, from your record. */
+  ring(c) { return this.rings[c] ||= (() => { const R = circle(c, this.career ? this.career.sum(c) : {}, MATES[c]); R.pet = R.known ? { k: R.rank[0], q: R.rank[1] } : { k: PET[c + 'k'], q: PET[c + 'q'] }; R.sum = this.career ? this.career.sum(c) : {}; return R; })(); }
+  pet(k) { return this.ring(k[0]).pet[k[1]]; }
+  /** Your record has changed: everything is worked out afresh. */
+  refresh() { this.rings = {}; }
+  worth(P) { return this.ring(P.color).sum[P.born || P.sq]?.[1] || 0; }
+  /** Whoever alive has done the most damage for colour c, once anybody has done any worth mentioning. */
+  top(c) { const L = this.pieces.filter(p => p.color === c && !p.dead).sort((a, b) => this.worth(b) - this.worth(a)); return L[0] && this.worth(L[0]) >= 3 ? L[0] : null; }
+  /** How often somebody gets to talk: the deadliest up to two and a half times as much as those who have done nothing. */
+  heat(P) { const s = this.ring(P.color).sum, m = Math.max(1, ...Object.values(s).map(x => x[1])); return 1 + 1.5 * this.worth(P) / m; }
+  praise(c) { const T = this.top(c), R = this.ring(c); if (!T || !R.known) return null; const L = this.pieces.filter(p => p.color === c && p.type === 'p' && p !== T && !p.dead), near = T.type === 'p' ? L.filter(p => R.friends[F8[T.who]].includes(F8[p.who])) : [], M = near.length ? near : L, P = M[Math.floor(Math.random() * M.length)]; if (!P) return null; const k = c + F8[P.who]; this.say(P, `praise_${k}`, PRAISE[k], { to: T }); if (T.type === 'p') this.say(T, `thx_${c + F8[T.who]}`, THANKS[c + F8[T.who]], { to: P }); return true; }
+  love() { const R = this.ring('w'), K = this.find('w', 'k'), P = R.known && this.find('w', 'p', F8.indexOf(R.pet.k)); if (!K || !P) return null; this.say(K, `love_wk_${R.pet.k}`, LOVE[R.pet.k], { to: P }); this.say(P, `thx_w${R.pet.k}`, THANKS['w' + R.pet.k], { to: K }); return true; }
+  pal(c) { const R = this.ring(c), L = this.pieces.filter(p => p.color === c && p.type === 'p' && !p.dead), P = L.flatMap(a => L.filter(b => b !== a && R.friends[F8[a.who]].includes(F8[b.who])).map(b => [a, b])), x = P[Math.floor(Math.random() * P.length)]; if (!x) return null; const [a, b] = x, i = c + F8[a.who], j = c + F8[b.who]; this.say(a, `pal_${i}`, PAL[i], { to: b }); this.say(b, `aye_${j}`, AYE[j], { to: a }); return true; }
+  lone(c) { const R = this.ring(c), L = R.known ? this.pieces.filter(p => p.color === c && p.type === 'p' && !p.dead && !R.friends[F8[p.who]].length) : [], P = L[Math.floor(Math.random() * L.length)]; if (!P) return null; const k = c + F8[P.who]; this.say(P, `lone_${k}`, LONE[k]); return true; }
+  /** Small talk of whatever kind suits who is alive and how they are getting on. */
+  natter(pieces) {
+    this.pieces = pieces.filter(p => !p.dead); this.queue = []; const c = Math.random() < .5 ? 'w' : 'b', o = c === 'w' ? 'b' : 'w', kinds = [['praise', .27], ['love', .13], ['pal', .24], ['lone', .12], ['talk', .24]];
+    while (kinds.length) { let r = Math.random() * kinds.reduce((n, k) => n + k[1], 0), i = 0; while (i < kinds.length - 1 && (r -= kinds[i][1]) > 0) i++; const [k] = kinds.splice(i, 1)[0]; if (k === 'talk' ? this.talk(pieces) != null : k === 'love' ? this.love() : this[k](c) || this[k](o)) return k; } return null;
   }
   /** Two who know each other have a word. Returns the conversation's number, or null if nobody suitable is left. */
   talk(pieces, n) {
-    this.pieces = pieces.filter(p => !p.dead); const L = TALK.map((_, i) => i).filter(i => this.who(TALK[i][0]) && this.who(TALK[i][2])); if (!L.length) return null; let fresh = L.filter(i => !this.used.includes(i)); if (!fresh.length) { this.used = this.used.slice(-1); fresh = L.filter(i => !this.used.includes(i)); if (!fresh.length) fresh = L; } n ??= fresh[Math.floor(Math.random() * fresh.length)]; this.used.push(n);
+    this.pieces = pieces.filter(p => !p.dead); const L = TALK.map((_, i) => i).filter(i => this.who(TALK[i][0]) && this.who(TALK[i][2]) && close(this, TALK[i][0], TALK[i][2])); if (!L.length) return null; let fresh = L.filter(i => !this.used.includes(i)); if (!fresh.length) { this.used = this.used.slice(-1); fresh = L.filter(i => !this.used.includes(i)); if (!fresh.length) fresh = L; } n ??= fresh[Math.floor(Math.random() * fresh.length)]; this.used.push(n);
     const [a, x, b, y] = TALK[n], A = this.who(a), B = this.who(b); if (!A || !B) return null; this.queue = []; this.say(A, `talk_${n + 1}a`, x, { to: B }); if (y) this.say(B, `talk_${n + 1}b`, y, { to: A, after: A }); return n;
   }
   /** busy: somebody else has the floor. */

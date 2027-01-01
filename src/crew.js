@@ -1,7 +1,7 @@
 // The sixteen pawns' faces. Who they are and what they say is in cast.js.
-import { C, face, hair, wig, sph, tor, cyl } from './models.js?v=2';
+import { C, face, hair, wig, sph, tor, cyl } from './models.js?v=3';
 import { E, K, M2, sculpt, line, folds } from './sculpt.js';
-import { Part } from './models.js?v=2';
+import { Part } from './models.js?v=3';
 const PI = Math.PI, furry = (a = .004, f = 46) => (x, y, z) => a * Math.sin(x * f * 1.7 + Math.sin(y * 23) * 1.4) * Math.cos(z * f * .7);
 /** A beard down to y, w wide. */
 const beard = (p, col, y = 0, w = 1, o = {}) => p.add(sculpt([E(0, .095, .078, .1 * w, .05, .078), K(0, .08, .1, 0, y, .1 + (o.out || 0), .06 * w, .018), M2(K(.138 * w, .21, .02, .088 * w, .1, .078, .02, .034)), E(0, .139, .178, .034, .0135, .03, { sub: 1, k: .012 }), E(0, .2, .16, .085, .046, .07, { sub: 1, k: .02 })], { res: .011, k: .03, warp: furry(o.rough || .004) }), col, 'm');

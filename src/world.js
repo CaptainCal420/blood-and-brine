@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V3, rand, pick, clamp, lerp, ease, canvas, canvasTex, noiseTex, loft, TILE, HALF, RIM, WATER_Y, onBoard, overboard, ballistic, sqToPos } from './util.js';
 import { Life, bake } from './life.js';
-import { Megalodon, SeaSerpent } from './creatures.js?v=2';
+import { Megalodon, SeaSerpent } from './creatures.js?v=3';
 const PI = Math.PI;
 
 // ---------------------------------------------------------------- textures

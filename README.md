@@ -12,7 +12,9 @@ The page must be served; opening index.html directly will not work, because brow
 - Cinematic kill-cams run about 8 to 10 seconds; Fast gore and Skip are much shorter.
 - When the pirates win, the Lord Admiral walks the plank. There are seven creatures; none repeats until you have seen them all. Space skips it. Captain Calico directs it from his chair.
 - The sixteen pawns are people: each has a name, a face, a voice and lines of their own, and keeps them for the whole game. Everybody on the board says something now and then (Settings, Crew chatter), and every mouth moves with the sound.
-- They know each other. Pawns have best mates, each king and queen has one favourite pawn, and bishops and knights are close to their twin: they grieve, cheer and chat accordingly (`src/bonds.js`).
+- They know each other, and friendships follow your record: the pawn that makes you the most captures is the king's favourite, the runner-up is the queen's (both wear a medal), killers have more friends and get talked about, and idlers are lonely (`src/career.js`, `src/bonds.js`). Press Crew to see who is who. The record stays in your browser.
+- The castle complains about whoever is really in its way. With captions off, a small three-dot bubble in the team's colours shows who is talking.
+- Blades are forged, not flat: groove, bevel, engraving, wire-bound grips and fitted scabbards (`src/models.js`, `forge`).
 - When the game ends, only the pieces still alive are at the party. The winners dance and the losers are their captives. Kill-cam captions are off by default (Settings, Captions).
 - When the Navy wins, Captain Calico is hanged out over the sea, until one of five things cuts the rope (a stray shot, lightning, a parrot, Bloody Anne's dagger or the Kraken). He swims for it and the White Ensign goes up. A promoted pawn transforms on camera, and a new queen greets you by how many queens you have. The big flag and the chair only appear in these endings.
 - Blood fades by about half every 9 seconds (scorch marks every 45). Body parts stay.
