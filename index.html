@@ -7,7 +7,7 @@
   <title>Blood & Brine: Calico's Reckoning</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23500a10'/><text x='16' y='25' font-size='24' text-anchor='middle' fill='%23e0a83a'>&#9818;</text></svg>">
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=14">
   <script
     type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","chess.js":"./vendor/chess.js"}}</script>
 </head>
@@ -78,6 +78,7 @@
         <option value="2" selected>Boatswain</option>
         <option value="3">Captain</option>
         <option value="4">Kraken</option>
+        <option value="5">Captain Calico (Adapts)</option>
       </select></label>
     <span class="sep"></span>
     <button id="more" aria-expanded="false" aria-controls="drawer">Sound &amp; view</button><button id="hide"
@@ -168,9 +169,24 @@
       <h1 id="otitle"></h1>
       <p id="otext"></p>
       <div class="btns"><button id="again" class="go">Fight again</button><button id="look">Survey the carnage</button>
+        <button id="rv-review" hidden></button>
       </div>
+      <p id="rv-score"></p>
     </div>
   </div>
+
+  <aside id="rv" class="panel" aria-label="Captain Calico" hidden>
+    <img src="assets/calico.jpg" alt="Captain Calico">
+    <div id="rv-skill" class="rv-skill">Matching your skill…</div>
+    <p id="rv-text" aria-live="polite"></p>
+    <div id="rv-offer" hidden><span id="rv-why"></span>
+      <div class="pair"><button id="rv-back">Take it back</button><button id="rv-on">Play on</button></div>
+    </div>
+    <div class="pair play"><button id="rv-hint">Hint</button><label><input type="checkbox" id="rv-coach" checked>
+        Coach me</label><label><input type="checkbox" id="rv-voice" checked> Voice</label></div>
+    <div class="pair walk"><button id="rv-prev">Back</button><span id="rv-count"></span><button
+        id="rv-next">Next</button><button id="rv-done">Done</button></div>
+  </aside>
 
   <div id="start" class="modal">
     <div class="card wide">
@@ -187,6 +203,14 @@
             sides.</span></label>
         <label class="both"><input type="radio" name="mode" value="o"><span><b>Play a friend online</b>Send a link and
             fight face to face, with video chat.</span></label>
+      </fieldset>
+      <fieldset id="rivalpick">
+        <legend>Captain Calico</legend>
+        <label><input type="radio" name="mode" value="cw" disabled><span><b>Fight Calico as pirates</b>You move
+            first. He borrowed the Navy.</span></label>
+        <label><input type="radio" name="mode" value="cb" disabled><span><b>Fight Calico as Navy</b>He leads his own
+            crew.</span></label>
+        <p id="rivalnote" class="both"></p>
       </fieldset>
       <h2>Choose your board</h2>
       <fieldset id="deckpick">
@@ -210,12 +234,8 @@
       <p class="cred"><a href="https://github.com/CaptainCal420/blood-and-brine/blob/main/CREDITS.md" target="_blank"
           rel="noopener">Credits and licences</a></p>
     </div>
-  </fieldset>
-  <div class="btns"><button id="go" class="go" disabled>Loading the guns…</button></div>
-  <p class="warn"><b>Mature 17+</b> Intense violence, blood and gore, dismemberment. Set Gore to Standard to tone it down.</p>
-  <p class="cred"><a href="https://github.com/CaptainCal420/blood-and-brine/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits and licences</a></p>
-</div></div>
-<script type="module" src="src/game.js?v=10"></script>
+  </div>
+  <script type="module" src="src/game.js?v=12"></script>
 </body>
 
 </html>

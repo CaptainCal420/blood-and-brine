@@ -7,25 +7,100 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Chess } from 'chess.js';
-import { Net } from './net.js?v=10';
+import { Net } from './net.js?v=13';
+import { Rival, CALICO } from './rival.js?v=2';
 import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js';
 import { VFX } from './vfx.js';
 import { World } from './world.js?v=4';
 import { GameAudio } from './audio.js';
 import { Piece, Gibs } from './pieces.js?v=4';
-import { Board2D } from './board2d.js?v=4';
+import { Board2D } from './board2d.js?v=6';
 import { Director, EXECUTIONS } from './cutscenes.js';
 import { Endings, ENDINGS } from './endings.js';
 
 const $ = s => document.getElementById(s), VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, GL = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }, V = '\uFE0E';
 export const NAMES = { wk: 'Captain Calico', wq: 'Bloody Anne', wb: 'Bone Seer', wn: 'Hook Raider', wr: 'Broadside Tower', wp: 'Deckhand', bk: 'The Lord Admiral', bq: 'The Queen of England', bb: 'Lieutenant', bn: 'Boatswain', br: 'Gun Deck', bp: 'Royal Marine' };
-const LEVELS = [{ skill: 0, depth: 1 }, { skill: 3, depth: 4 }, { skill: 8, ms: 350 }, { skill: 14, ms: 800 }, { skill: 20, ms: 1800 }];
+const LEVELS = [{ skill: 0, depth: 1 }, { skill: 3, depth: 4 }, { skill: 8, ms: 350 }, { skill: 14, ms: 800 }, { skill: 20, ms: 1800 }, { adaptive: true, skill: 10, ms: 480 }];
 
-// ------------------------------------------------------------ Stockfish (WASM, single thread, runs in a worker)
+// ------------------------------------------------------------ Stockfish (WASM, single thread, runs in a worker + Live Adaptive Skill Matcher)
 class Engine {
-  constructor() { this.ok = null; this.wait = null; this.ready = new Promise(res => { try { this.w = new Worker('vendor/stockfish/stockfish-18-lite-single.js'); this.w.onerror = e => { e.preventDefault && e.preventDefault(); this.ok = false; res(false); if (this.wait) { this.wait(null); this.wait = null; } }; this.w.onmessage = e => { const m = String(e.data); if (m === 'uciok') this.send('isready'); else if (m === 'readyok' && this.ok === null) { this.ok = true; res(true); } else if (m.startsWith('bestmove') && this.wait) { const f = this.wait; this.wait = null; f(m.split(' ')[1]); } }; this.send('uci'); } catch { this.ok = false; res(false); } }); }
+  constructor() {
+    this.ok = null; this.wait = null; this.lastCp = 0; this.prevEval = null; this.liveCpls = [];
+    let savedCpl = 58;
+    try { const v = +localStorage.getItem('bb-calico-cpl'); if (v >= 14 && v <= 180) savedCpl = v; } catch { /* ignore */ }
+    this.baseCpl = savedCpl;
+    this.matchedElo = Math.round(clamp(2050 - 9.2 * this.baseCpl, 600, 2150));
+    this.ready = new Promise(res => {
+      try {
+        this.w = new Worker('vendor/stockfish/stockfish-18-lite-single.js');
+        this.w.onerror = e => { e.preventDefault && e.preventDefault(); this.ok = false; res(false); if (this.wait) { this.wait(null); this.wait = null; } };
+        this.w.onmessage = e => {
+          const m = String(e.data);
+          if (m === 'uciok') this.send('isready');
+          else if (m === 'readyok' && this.ok === null) { this.ok = true; res(true); }
+          else if (m.startsWith('info ') && m.includes(' score ')) {
+            const cm = m.match(/score cp (-?\d+)/), mm = m.match(/score mate (-?\d+)/);
+            if (mm) this.lastCp = (+mm[1] > 0 ? 1050 : -1050);
+            else if (cm) this.lastCp = clamp(+cm[1], -1000, 1000);
+          } else if (m.startsWith('bestmove') && this.wait) {
+            const f = this.wait; this.wait = null; f({ move: m.split(' ')[1], cp: this.lastCp });
+          }
+        };
+        this.send('uci');
+      } catch { this.ok = false; res(false); }
+    });
+  }
   send(s) { this.w.postMessage(s); }
-  async best(fen, lvl) { await this.ready; if (!this.ok) return null; const L = LEVELS[lvl]; this.send(`setoption name Skill Level value ${L.skill}`); this.send(`position fen ${fen}`); return new Promise(r => { this.wait = r; this.send(L.depth ? `go depth ${L.depth}` : `go movetime ${L.ms}`); }); }
+  resetMatch() { this.prevEval = null; this.liveCpls = []; }
+  finishMatch(userWon) {
+    if (this.liveCpls.length >= 3) {
+      const avg = this.liveCpls.reduce((a, b) => a + b, 0) / this.liveCpls.length;
+      this.baseCpl = clamp(0.6 * this.baseCpl + 0.4 * avg - (userWon === 1 ? 7 : userWon === 0 ? -7 : 0), 16, 175);
+      try { localStorage.setItem('bb-calico-cpl', String(Math.round(this.baseCpl))); } catch { /* ignore */ }
+    }
+  }
+  _search(fen, skill, limitCmd) {
+    this.lastCp = 0;
+    this.send(`setoption name Skill Level value ${skill}`);
+    this.send(`position fen ${fen}`);
+    return new Promise(r => { this.wait = r; this.send(limitCmd); });
+  }
+  async best(fen, lvl, plies = 0) {
+    await this.ready; if (!this.ok) return null;
+    const L = LEVELS[lvl] || LEVELS[2];
+    if (!L.adaptive) {
+      const got = await this._search(fen, L.skill, L.depth ? `go depth ${L.depth}` : `go movetime ${L.ms}`);
+      return got && got.move;
+    }
+    if (plies <= 2) this.resetMatch();
+    // Quick probe at full strength to measure how strongly the human just played & current score balance
+    const probe = await this._search(fen, 20, 'go depth 9');
+    const calicoEval = probe ? probe.cp : 0; // positive = good for AI, negative = human is winning
+    if (this.prevEval !== null && plies >= 2) {
+      // prevEval was AI's eval BEFORE AI moved last turn; approximate human's move quality change
+      const swingForAi = calicoEval - this.prevEval;
+      if (swingForAi > -40) {
+        const estUserLoss = clamp(Math.max(0, swingForAi), 0, 280);
+        this.liveCpls.push(estUserLoss);
+      }
+    }
+    let ewma = this.baseCpl;
+    if (this.liveCpls.length) {
+      ewma = this.liveCpls[0];
+      for (let i = 1; i < this.liveCpls.length; i++) ewma = 0.58 * ewma + 0.42 * this.liveCpls[i];
+    }
+    const w = Math.min(0.7, 0.22 * this.liveCpls.length);
+    let effCpl = (1 - w) * this.baseCpl + w * ewma;
+    if (calicoEval < -90) effCpl -= Math.min(24, (-calicoEval - 90) * 0.08);
+    else if (calicoEval > 250) effCpl += Math.min(20, (calicoEval - 250) * 0.06);
+    effCpl = clamp(effCpl, 16, 175);
+    this.matchedElo = Math.round(clamp(2050 - 9.2 * effCpl, 600, 2150));
+    const dynSkill = Math.round(clamp(20 - (effCpl - 16) * 0.115, 2, 19));
+    const dynDepth = effCpl <= 38 ? 11 : effCpl <= 62 ? 9 : effCpl <= 92 ? 7 : effCpl <= 125 ? 5 : 4;
+    const chosen = await this._search(fen, dynSkill, `go depth ${dynDepth}`);
+    this.prevEval = calicoEval;
+    return (chosen && chosen.move) || (probe && probe.move);
+  }
 }
 /** Only used if the browser blocks WASM workers: greedy one-ply search so the match can continue. */
 function fallbackMove(ch) { let best = null, bs = -1e9; for (const m of ch.moves({ verbose: true })) { ch.move(m); let s = (m.captured ? VAL[m.captured] * 10 : 0) + Math.random() * 2 + (ch.isCheckmate() ? 1e6 : 0); if (!ch.isCheckmate()) { let w = 0; for (const r of ch.moves({ verbose: true })) if (r.captured) w = Math.max(w, VAL[r.captured]); s -= w * 9; } ch.undo(); if (s > bs) { bs = s; best = m; } } return best && best.from + best.to + (best.promotion || ''); }
@@ -38,7 +113,7 @@ class Game {
     this.pieces = []; this.chess = new Chess(); this.engine = new Engine(); this.mode = 'w'; this.level = 2; this.busy = false; this.sel = null; this.started = false; this.epoch = 0; this.kills = { w: [], b: [] }; this.over = false; this.markMode = 'head';
     this.dir = new Director({ scene: this.scene, camera: this.camera, controls: c, vfx: this.vfx, world: this.world, audio: this.audio, gibs: this.gibs, pieces: () => this.pieces, marks: v => { this.marks(v); }, ui: { killcam: (on, t, A, Vv) => this.killcam(on, t, A, Vv), hit: () => { const h = $('hitflash'); h.classList.remove('on'); void h.offsetWidth; h.classList.add('on'); this.punch = 1; } } });
     this.endings = new Endings(this.dir);
-    this.punch = 0; this.board2d = new Board2D(this); this._post(); this._highlights(); this._input(); this._hud(); this.net = new Net(this); this.view(this.mode, true); this.setup(); addEventListener('resize', () => this.resize()); this.resize(); this.warm(); this.clock = performance.now(); this.fps = 60; R.setAnimationLoop(() => this.frame()); this.engine.ready.then(ok => { const g = $('go'); g.disabled = false; g.textContent = this.net.goText || 'Draw blades'; if (!ok) $('status').textContent = 'Stockfish blocked by this browser. Using a simple backup opponent.'; });
+    this.punch = 0; this.board2d = new Board2D(this); this._post(); this._highlights(); this._input(); this._hud(); this.net = new Net(this); this.rival = new Rival(this); this.view(this.mode, true); this.setup(); addEventListener('resize', () => this.resize()); this.resize(); this.warm(); this.clock = performance.now(); this.fps = 60; R.setAnimationLoop(() => this.frame()); this.engine.ready.then(ok => { const g = $('go'); g.disabled = false; g.textContent = this.net.goText || 'Draw blades'; if (!ok) $('status').textContent = 'Stockfish blocked by this browser. Using a simple backup opponent.'; });
   }
   /** Compile every effect shader up front so the first kill does not stutter. */
   warm() { const p = V3(0, -30, 0), v = this.vfx; v.blood(p, V3(0, 1, 0), 4, 1, .5); v.mist(p, 2, .5); v.sparks(p, 2, 1, [1, 1, 1]); v.puff(p, 2); v.explode(p, .3); v.ring(p, 0xffffff, 1, .3); v.bolt(p, p.clone().setY(-28), 0xffffff, .2); v.beam(p, p.clone().setY(-28), { color: 0xffffff, w: .01, life: .1 }); for (const k of ['wood', 'steel', 'bone', 'flesh', 'brass', 'cloth']) v.shard(k, p, 1, 1); this.world.decals.splat(0, 0); this.world.decals.crater(0, 0); this.world.decals.update(1); v.update(.001, 600); const X = new Piece(this.scene, 'b', 'p'); X.pos.set(0, -30, 0); const cut = ['head', 'armR', 'upper', 'thL'].map(n => X.detach(n)); const K = this.keep = new THREE.Group(); this.scene.add(K); K.position.y = -30; this.world.tentacle({ base: V3(0, -30, 0) }); K.add(new THREE.Mesh(new THREE.SphereGeometry(.1, 6, 4), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: .5, metalness: .7, emissive: 0xff4a10 }))); this.renderer.setRenderTarget(this.composer.renderTarget1); this.renderer.compile(this.scene, this.camera); this.renderer.setRenderTarget(null); this.dof.enabled = true; this.composer.render(.01); this.dof.enabled = false; X.dispose(); cut.forEach(o => o && this.scene.remove(o)); const T = this.world.tents.pop(); T.m.visible = T.s.visible = K.visible = false; /* disposing these would throw the compiled shaders away */ this.world.reset(); v.clear(); this.world.decals.clear(); v.shake = 0; }
@@ -70,9 +145,9 @@ class Game {
   _highlights() {
     this.hl = new THREE.Group(); this.scene.add(this.hl); const tex = fn => { const [c, g] = canvas(128); fn(g); return canvasTex(c); }, mk = (t, col) => new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(col), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8 });
     const frame = tex(g => { g.strokeStyle = '#fff'; g.lineWidth = 9; g.strokeRect(8, 8, 112, 112); const q = g.createRadialGradient(64, 64, 20, 64, 64, 80); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(1, 'rgba(255,255,255,.4)'); g.fillStyle = q; g.fillRect(8, 8, 112, 112); }), dot = tex(g => { g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(64, 64, 27, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(64, 64, 20, 0, 7); g.fill(); }), aim = tex(g => { g.strokeStyle = '#fff'; g.lineWidth = 9; g.beginPath(); g.arc(64, 64, 48, 0, 7); g.stroke(); g.lineWidth = 7; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; g.beginPath(); g.moveTo(64 + Math.cos(a) * 34, 64 + Math.sin(a) * 34); g.lineTo(64 + Math.cos(a) * 62, 64 + Math.sin(a) * 62); g.stroke(); } }), fill = tex(g => { g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(4, 4, 120, 120); });
-    this.hm = { sel: mk(frame, 0xffd060), move: mk(dot, 0xffd878), cap: mk(aim, 0xff3020), last: mk(fill, 0xe0a840), check: mk(frame, 0xff2010), hover: mk(frame, 0xffffff) }; this.hm.sel.color.multiplyScalar(1.6); this.hm.cap.color.multiplyScalar(2); this.hm.check.color.multiplyScalar(2.4); this.hg = new THREE.PlaneGeometry(1.94, 1.94).rotateX(-Math.PI / 2); this.hover = new THREE.Mesh(this.hg, this.hm.hover); this.hover.renderOrder = 5; this.hover.visible = false; this.scene.add(this.hover);
+    this.hm = { sel: mk(frame, 0xffd060), move: mk(dot, 0xffd878), cap: mk(aim, 0xff3020), last: mk(fill, 0xe0a840), check: mk(frame, 0xff2010), hover: mk(frame, 0xffffff), good: mk(frame, 0x40ff70), target: mk(aim, 0x38bdf8) }; this.hm.good.color.multiplyScalar(1.8); this.hm.target.color.multiplyScalar(1.7); this.hm.sel.color.multiplyScalar(1.6); this.hm.cap.color.multiplyScalar(2); this.hm.check.color.multiplyScalar(2.4); this.hg = new THREE.PlaneGeometry(1.94, 1.94).rotateX(-Math.PI / 2); this.hover = new THREE.Mesh(this.hg, this.hm.hover); this.hover.renderOrder = 5; this.hover.visible = false; this.scene.add(this.hover);
   }
-  paint() { this.hl.clear(); const q = (sq, k, y = .03) => { const m = new THREE.Mesh(this.hg, this.hm[k]); m.position.copy(sqToPos(sq)).setY(y); m.renderOrder = 4; this.hl.add(m); }; if (this.lastMove) { q(this.lastMove.from, 'last', .022); q(this.lastMove.to, 'last', .022); } if (this.chess.inCheck()) { const k = this.find('k', this.chess.turn()); k && q(k, 'check', .034); } if (this.sel) { q(this.sel, 'sel'); for (const m of this.targets) q(m.to, m.captured ? 'cap' : 'move', .036); } if (this.board2d) this.board2d.render(); }
+  paint() { this.hl.clear(); const q = (sq, k, y = .03) => { const m = new THREE.Mesh(this.hg, this.hm[k]); m.position.copy(sqToPos(sq)).setY(y); m.renderOrder = 4; this.hl.add(m); }; if (this.lastMove) { q(this.lastMove.from, 'last', .022); q(this.lastMove.to, 'last', .022); } const rv = this.marksRv; if (rv) { for (const s of rv.bad || []) q(s, 'check', .032); for (const s of rv.good || []) q(s, 'good', .038); for (const s of rv.target || []) q(s, 'target', .041); } if (this.chess.inCheck()) { const k = this.find('k', this.chess.turn()); k && q(k, 'check', .034); } if (this.sel) { q(this.sel, 'sel'); for (const m of this.targets) q(m.to, m.captured ? 'cap' : 'move', .036); } if (this.board2d) this.board2d.render(); }
   find(t, c) { for (const r of this.chess.board()) for (const s of r) if (s && s.type === t && s.color === c) return s.square; }
   // ------------------------------------------------------------ pieces
   at(sq) { return this.pieces.find(p => p.sq === sq && !p.dead); }
@@ -85,7 +160,7 @@ class Game {
   /** Make the 3D cast match the rules engine exactly. */
   sync() { const want = {}; for (const r of this.chess.board()) for (const s of r) if (s) want[s.square] = s; this.pieces = this.pieces.filter(p => { const w = want[p.sq]; if (!p.dead && w && w.type === p.type && w.color === p.color) { delete want[p.sq]; p.busy = false; p.place(p.sq); p.resetPose(); p.root.visible = true; return true; } if (!p.dead) p.dispose(); return false; }); for (const k in want) this.spawn(want[k].color, want[k].type, k); }
   setup() { this.sync(); this.marks(true); this.paint(); this.refresh(); }
-  async newGame(mode = this.mode) { this.epoch++; if (this.dir.active) { this.dir.skip(); while (this.dir.active) await new Promise(r => setTimeout(r, 30)); } this.mode = mode; this.chess = new Chess(); this.kills = { w: [], b: [] }; this.sel = this.lastMove = null; this.over = false; this.busy = false; $('log').replaceChildren(); this.endings.restore(); this.gibs.clear(); this.vfx.clear(); this.world.reset(); this.pieces.forEach(p => p.dispose()); this.pieces = []; this.setup(); this.moved = false; this.view(mode === 'b' ? 'b' : 'w'); this.audio.setStage(0); $('over').hidden = true; setTimeout(() => { if (!this.endings.on) this.endings.prepare(); }, 60); this.next(); }
+  async newGame(mode = this.mode) { this.epoch++; if (this.dir.active) { this.dir.skip(); while (this.dir.active) await new Promise(r => setTimeout(r, 30)); } this.mode = mode; this.chess = new Chess(); this.engine.resetMatch(); this.kills = { w: [], b: [] }; this.sel = this.lastMove = null; this.over = false; this.busy = false; $('log').replaceChildren(); this.endings.restore(); this.gibs.clear(); this.vfx.clear(); this.world.reset(); this.pieces.forEach(p => p.dispose()); this.pieces = []; this.setup(); this.moved = false; this.view(mode === 'b' ? 'b' : 'w'); this.audio.setStage(0); $('over').hidden = true; if (!this.rival.off) { $('rv-review').hidden = true; $('rv-score').textContent = ''; this.rival.close(); this.rival.begin(); } setTimeout(() => { if (!this.endings.on) this.endings.prepare(); }, 60); this.next(); }
   /** Online: start as this side, with any moves already made set out on the board. */
   async begin(color, moves, end) {
     this.audio.start(); this.started = true; $('start').hidden = true; this.endings.force = end; await this.newGame(color); if (!moves.length) return;
@@ -96,10 +171,10 @@ class Game {
   // ------------------------------------------------------------ turns
   human() { return this.mode === '2' || this.mode === this.chess.turn(); }
   async next() {
-    if (this.net && this.net.on) { this.refresh(); return this.net.pump(); } if (!this.started || this.over || this.busy || this.human()) return; const ep = this.epoch; this.thinking = true; this.refresh(); const t = performance.now(); let u = await this.engine.best(this.chess.fen(), this.level); if (!u || u === '(none)') u = fallbackMove(this.chess); const left = 450 - (performance.now() - t); if (left > 0) await new Promise(r => setTimeout(r, left)); this.thinking = false; if (ep !== this.epoch || !u) return this.refresh(); await this.play({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+    if (this.net && this.net.on) { this.refresh(); return this.net.pump(); } if (!this.started || this.over || this.busy || this.human()) return; const ep = this.epoch; this.thinking = true; this.refresh(); const t = performance.now(); let u = null; if (this.rival.on) { u = await this.rival.best(); if (u === false) { if (ep === this.epoch) this.thinking = false; return; } } if (!u) u = await this.engine.best(this.chess.fen(), this.level, this.chess.history().length); if (!u || u === '(none)') u = fallbackMove(this.chess); const left = 450 - (performance.now() - t); if (left > 0) await new Promise(r => setTimeout(r, left)); this.thinking = false; if (ep !== this.epoch || !u) return this.refresh(); await this.play({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
   }
   async play(mv) {
-    if (this.busy || this.over) return false; let m; try { m = this.chess.move(mv); } catch { return false; } this.net.local(m, this.chess.history().length); this.busy = true; this.sel = null; this.hover.visible = false; this.lastMove = m; this.hl.clear(); const ep = this.epoch; this.refresh(); try { await this.animate(m); } catch (e) { console.error(e); } if (ep !== this.epoch) return true; this.busy = false; this.sync(); this.paint(); this.after(m); return true;
+    if (this.busy || this.over) return false; let m; try { m = this.chess.move(mv); } catch { return false; } this.net.local(m, this.chess.history().length); this.busy = true; this.sel = null; this.marksRv = null; this.hover.visible = false; this.lastMove = m; this.hl.clear(); const ep = this.epoch; this.refresh(); try { await this.animate(m); } catch (e) { console.error(e); } if (ep !== this.epoch) return true; this.busy = false; this.sync(); this.paint(); this.after(m); return true;
   }
   async animate(m) {
     const A = this.at(m.from), to = sqToPos(m.to); if (!A) return; const vs = m.isEnPassant() ? m.to[0] + m.from[1] : m.to, Vv = m.captured ? this.at(vs) : null; if (Vv) { const key = A.key + '>' + Vv.key; this.kills[m.color].push(m.captured); await this.dir.play(A, Vv, to); this.logKill(A, Vv, m); this.gore_(); } else await this.dir.move(A, to); A.sq = m.to;
@@ -107,18 +182,18 @@ class Game {
     if (m.promotion) { const p = to.clone(); this.vfx.bolt(p.clone().setY(9), p, 0xffe0a0, .4, .6); this.vfx.explode(p.clone().setY(.8), .5); this.audio.sfx('thunder'); this.audio.sfx('horn', { v: .7 }); A.dispose(); this.pieces.splice(this.pieces.indexOf(A), 1); this.spawn(m.color, m.promotion, m.to); }
   }
   after(m) {
-    const c = this.chess, t = c.turn(); this.refresh(); const kills = this.kills.w.length + this.kills.b.length; let heavy = 0; for (const r of c.board()) for (const s of r) if (s && s.type !== 'p') heavy += VAL[s.type]; this.audio.setStage(c.isGameOver() || heavy <= 20 ? 2 : kills >= 3 ? 1 : 0);
+    const c = this.chess, t = c.turn(); this.refresh(); this.rival.moved(); const kills = this.kills.w.length + this.kills.b.length; let heavy = 0; for (const r of c.board()) for (const s of r) if (s && s.type !== 'p') heavy += VAL[s.type]; this.audio.setStage(c.isGameOver() || heavy <= 20 ? 2 : kills >= 3 ? 1 : 0);
     if (m.captured && 'qr'.includes(m.captured)) this.audio.say(m.color === 'w' ? 'g_loss' : 'c_loss'); if (c.isGameOver()) return this.finish(); if (c.inCheck()) { this.world.check(sqToPos(this.find('k', t))); this.audio.say(m.color === 'w' ? 'c_check' : 'g_check', 1); } this.next();
   }
   /** res: how an online match ended early, by resignation or agreement. */
   async finish(res) {
-    if (this.over) return; const c = this.chess, ep = this.epoch, by = res ? 'surrender' : 'checkmate'; this.over = true; this.refresh(); this.net._panel(); let t, x; if (res ? res.loser : c.isCheckmate()) {
+    if (this.over) return; if (!res) this.rival.over(); const c = this.chess, ep = this.epoch, by = res ? 'surrender' : 'checkmate'; if (this.level === CALICO && 'wb'.includes(this.mode)) { const loser = res ? res.loser : (c.isCheckmate() ? c.turn() : null); this.engine.finishMatch(loser ? (loser !== this.mode ? 1 : 0) : 0.5); } this.over = true; this.refresh(); this.net._panel(); let t, x; if (res ? res.loser : c.isCheckmate()) {
       const L = res ? res.loser : c.turn(), K = this.at(this.find('k', L)); this.busy = true; const won = L === 'b', dead = this.kills.w.length + this.kills.b.length, n = Math.max(1, Math.ceil(c.history().length / 2)); let E = null; if (won) E = await this.endings.play(K); else await this.endings.hang(K); this.pieces = this.pieces.filter(p => p !== K); this.busy = false; if (ep !== this.epoch) return; if (!won) this.audio.say('g_win', 1);
       t = won ? E.title : 'Rule, Britannia'; x = won ? `The Crimson Tide wins by ${by} in ${n} move${n > 1 ? 's' : ''}. ${E.text} ${this.endings.bag.seen.length} of ${ENDINGS.length} endings discovered.` : `The Royal Navy wins by ${by} in ${n} move${n > 1 ? 's' : ''}. ${dead} dead, and Captain Calico swung beneath the ensign.`;
     }
     else { t = 'Dead in the Water'; x = res ? 'The captains shake hands. A draw is agreed.' : c.isStalemate() ? 'Stalemate. No legal move, no victor.' : c.isInsufficientMaterial() ? 'Draw. Too few left alive to finish it.' : c.isThreefoldRepetition() ? 'Draw by threefold repetition.' : 'Draw by the fifty-move rule.'; } $('otitle').textContent = t; $('otext').textContent = x; $('over').hidden = false; $('again').focus();
   }
-  async undo() { if (this.net.on || this.busy || !this.chess.history().length) return; this.epoch++; this.thinking = false; if (this.engine.wait) { this.engine.wait = null; this.engine.send('stop'); } const back = () => { const m = this.chess.undo(); if (m && m.captured) this.kills[m.color].pop(); return m; }; back(); if (this.mode !== '2' && this.mode !== '0' && !this.human() && this.chess.history().length) back(); this.over = false; $('over').hidden = true; if (this.endings.on) { this.endings.restore(); this.view(this.pov); } this.sel = null; const h = this.chess.history({ verbose: true }); this.lastMove = h[h.length - 1] || null; this.setup(); this.audio.sfx('select'); if (this.mode !== '0') this.next(); }
+  async undo() { if (this.rival.reviewing) return; this.rival.settle(false); this.marksRv = null; if (this.net.on || this.busy || !this.chess.history().length) return; this.epoch++; this.thinking = false; if (this.engine.wait) { this.engine.wait = null; this.engine.send('stop'); } const back = () => { const m = this.chess.undo(); if (m && m.captured) this.kills[m.color].pop(); return m; }; back(); if (this.mode !== '2' && this.mode !== '0' && !this.human() && this.chess.history().length) back(); this.over = false; $('over').hidden = true; if (this.endings.on) { this.endings.restore(); this.view(this.pov); } this.sel = null; const h = this.chess.history({ verbose: true }); this.lastMove = h[h.length - 1] || null; this.setup(); this.audio.sfx('select'); if (this.mode !== '0') this.next(); }
   // ------------------------------------------------------------ input
   _input() {
     const el = this.renderer.domElement, ray = new THREE.Raycaster(), n = new THREE.Vector2(), pl = new THREE.Plane(V3(0, 1, 0), 0), hit = V3(); this.pickSq = (x, y) => { n.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(n, this.camera); const g = ray.ray.intersectPlane(pl, hit) ? posToSq(hit) : null; if (this.sel && g && this.targets.some(m => m.to === g)) return g; const h = ray.intersectObjects(this.pieces.map(p => p.hit), false)[0]; return h ? h.object.userData.piece.sq : g; };
@@ -135,10 +210,10 @@ class Game {
     const save = () => { try { localStorage.setItem('bb', JSON.stringify({ vol: this.audio.vol, gore: $('gore').value, kc: $('kc').value, lvl: this.level, q: $('quality').value, deck: this.world.level, marks: this.markMode })); } catch { /* private mode */ } }; let s = {}; try { s = JSON.parse(localStorage.getItem('bb') || '{}'); } catch { /* ignore */ }
     if (s.vol) Object.assign(this.audio.vol, s.vol); if (s.gore) $('gore').value = s.gore; if (s.kc) $('kc').value = s.kc; if (s.lvl !== undefined) { $('lvl').value = s.lvl; this.level = +s.lvl; } if (s.q) $('quality').value = s.q; this.setMarks(['head', 'base', 'off', 'classic'].includes(s.marks) ? s.marks : 'head'); const validDecks = ['p', 'n', 'c_classic', 'c_pirate', 'c_navy']; const deck = (v, userPick = false) => { const wasPlain = this.world.isPlain; this.world.setLevel(v); this.bloom.strength = this.world.isPlain ? .08 : v === 'n' ? .3 : .42; $('deck').value = v; const rad = document.querySelector(`[name=deck][value="${v}"]`); if (rad) rad.checked = true; if (userPick && v === 'c_classic') this.setMarks('classic'); else if (userPick && !this.world.isPlain && this.markMode === 'classic') this.setMarks('head'); else this.marks(this.marksOn !== false); if (userPick && wasPlain !== this.world.isPlain) { this.moved = false; this.view(this.pov); } }; deck(validDecks.includes(s.deck) ? s.deck : 'p'); $('deck').onchange = e => { deck(e.target.value, true); e.target.blur(); save(); }; for (const r of document.querySelectorAll('[name=deck]')) r.onchange = () => { deck(r.value, true); save(); }; this.setGore($('gore').value); this.dir.speedMode = $('kc').value; this.setQuality($('quality').value);
     $('new').onclick = () => { $('start').hidden = false; $('go').focus(); }; $('undo').onclick = () => this.undo(); $('flip').onclick = () => this.flip(); $('pgn').onclick = async () => { const c = this.chess; c.setHeader('Event', "Blood & Brine: Calico's Reckoning"); c.setHeader('White', 'The Crimson Tide'); c.setHeader('Black', 'The Royal Navy'); const t = c.pgn(), b = $('pgn'); try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/plain' })); a.download = 'blood-and-brine.pgn'; a.click(); b.textContent = 'Downloaded'; } setTimeout(() => b.textContent = 'Copy PGN', 1500); };
-    $('gore').onchange = e => { this.setGore(e.target.value); save(); }; $('kc').onchange = e => { this.dir.speedMode = e.target.value; save(); }; $('lvl').onchange = e => { this.level = +e.target.value; save(); }; $('quality').onchange = e => { this.setQuality(e.target.value); this.resize(); save(); }; $('marks').onchange = e => { this.setMarks(e.target.value); this.reframe(); e.target.blur(); save(); }; this.saveSettings = save;
+    $('gore').onchange = e => { this.setGore(e.target.value); save(); }; $('kc').onchange = e => { this.dir.speedMode = e.target.value; save(); }; $('lvl').onchange = e => { this.level = +e.target.value; save(); this.rival.panel(); }; $('quality').onchange = e => { this.setQuality(e.target.value); this.resize(); save(); }; $('marks').onchange = e => { this.setMarks(e.target.value); this.reframe(); e.target.blur(); save(); }; this.saveSettings = save;
     $('home').onclick = () => { this.home(); $('home').blur(); }; $('hide').onclick = () => this.bare(true); $('show').onclick = () => this.bare(false);
     $('more').onclick = () => { const d = $('drawer'); d.hidden = !d.hidden; $('more').setAttribute('aria-expanded', !d.hidden); }; $('v-chat').oninput = e => this.net.volume(+e.target.value); for (const k of ['master', 'music', 'sfx', 'voice']) { const i = $('v-' + k); i.value = this.audio.vol[k]; i.oninput = () => { this.audio.setVol(k, +i.value); save(); }; } $('score').onchange = e => { this.audio.setMode(e.target.value); $('stems').hidden = e.target.value !== 'custom'; }; for (const i of document.querySelectorAll('[data-stem]')) i.onchange = () => i.files[0] && this.audio.loadStem(+i.dataset.stem, i.files[0]).catch(() => { i.value = ''; alertLine('That file could not be decoded as audio.'); }); const alertLine = t => { $('status').textContent = t; };
-    $('go').onclick = () => { this.audio.start(); $('start').hidden = true; if (document.querySelector('[name=mode]:checked').value === 'o') return this.net.enter(); this.started = true; this.newGame(document.querySelector('[name=mode]:checked').value); }; $('again').onclick = () => { if (this.net.on) return this.net.rematch(); $('over').hidden = true; this.newGame(); }; $('look').onclick = () => { $('over').hidden = true; if (this.endings.on) { this.endings.restore(); this.dir.marks(true); this.view(this.pov); } }; $('skip').onclick = () => { this.dir.skip(); $('skip').blur(); };
+    $('go').onclick = () => { this.audio.start(); $('start').hidden = true; if (document.querySelector('[name=mode]:checked').value === 'o') return this.net.enter(); this.started = true; let m = document.querySelector('[name=mode]:checked').value; if (m[0] === 'c') { m = m[1]; $('lvl').value = this.level = CALICO; save(); } else if (this.level === CALICO) { $('lvl').value = this.level = 2; save(); } this.newGame(m); }; $('again').onclick = () => { if (this.net.on) return this.net.rematch(); $('over').hidden = true; this.newGame(); }; $('look').onclick = () => { $('over').hidden = true; if (this.endings.on) { this.endings.restore(); this.dir.marks(true); this.view(this.pov); } }; $('skip').onclick = () => { this.dir.skip(); $('skip').blur(); };
     $('order').onsubmit = async e => { e.preventDefault(); const i = $('san'); if (!this.started || !this.human() || this.busy) return; const ok = await this.play(i.value.trim()); i.classList.toggle('bad', !ok); if (ok) i.value = ''; }; $('san').oninput = () => $('san').classList.remove('bad');
   }
   setGore(v) { this.goreLevel = v; const b = v === 'brutal'; this.vfx.gore = b ? 1 : .22; this.world.decals.on = b; this.world.decals.bloodL.m.visible = b; this.gibs.max = b ? 90 : 0; if (!b) this.gibs.trim(); }
@@ -147,7 +222,7 @@ class Game {
   killcam(on, title, A, Vv) { document.body.classList.toggle('kc', on); $('skip').hidden = !on || this.dir.speedMode === 'skip'; this.fx.uniforms.uK.value = on ? 1 : 0; if (this.board2d) this.board2d.setCutscene(on); if (on) { $('killtitle').firstChild.textContent = title; $('killtitle').lastChild.textContent = A ? `${NAMES[A.key]} takes ${NAMES[Vv.key]}` : `${NAMES[Vv.key]} ${Vv.color === 'w' ? 'hangs for piracy' : 'is lost to the deep'}`; } }
   logKill(A, Vv, m) { const l = document.createElement('li'), b = document.createElement('b'); b.textContent = EXECUTIONS[A.key]; l.append(b, `${NAMES[A.key]} took ${NAMES[Vv.key]} on ${m.to}`); $('log').prepend(l); while ($('log').children.length > 6) $('log').lastChild.remove(); }
   refresh() {
-    const c = this.chess, t = c.turn(), b = $('banner'); b.className = (t === 'b' ? 'b' : '') + (c.inCheck() && !this.over ? ' check' : ''); $('turn').textContent = this.over ? 'The battle is over' : t === 'w' ? 'The Crimson Tide' : 'The Royal Navy'; const nm = ['Powder Monkey', 'Deckhand', 'Boatswain', 'Captain', 'Kraken'][this.level]; $('status').textContent = !this.started ? '' : this.over ? '' : (c.inCheck() ? 'Check! ' : '') + (this.thinking ? `Stockfish (${nm}) is plotting…` : this.net && this.net.on ? this.net.status(this.human()) : this.human() ? 'Your orders?' : '');
+    const c = this.chess, t = c.turn(), b = $('banner'); b.className = (t === 'b' ? 'b' : '') + (c.inCheck() && !this.over ? ' check' : ''); $('turn').textContent = this.over ? 'The battle is over' : t === 'w' ? 'The Crimson Tide' : 'The Royal Navy'; const nm = ['Powder Monkey', 'Deckhand', 'Boatswain', 'Captain', 'Kraken', 'Captain Calico'][this.level]; const calTag = this.rival && this.rival.up && this.rival.skillLabel ? `Calico (${this.rival.skillLabel.replace('Matched: ', '')})` : `Calico (~${this.engine.matchedElo} Elo)`; $('status').textContent = !this.started ? '' : this.over ? '' : (c.inCheck() ? 'Check! ' : '') + (this.thinking ? this.level === CALICO ? `${calTag} is plotting…` : `Stockfish (${nm}) is plotting…` : this.net && this.net.on ? this.net.status(this.human()) : this.human() ? 'Your orders?' : '');
     const mat = { w: 0, b: 0 }; for (const r of c.board()) for (const s of r) if (s) mat[s.color] += VAL[s.type]; const d = mat.w - mat.b; $('mw').textContent = `${this.kills.w.length} killed${d > 0 ? '  +' + d : ''}`; $('mb').textContent = `${this.kills.b.length} killed${d < 0 ? '  +' + -d : ''}`; const o = a => [...a].sort((x, y) => VAL[y] - VAL[x]).map(x => GL[x] + V).join(''); $('tw').textContent = o(this.kills.w); $('tb').textContent = o(this.kills.b); $('undo').disabled = !c.history().length;
     const h = c.history(), f = []; h.forEach((x, i) => { if (i % 2 === 0) { const n = document.createElement('i'); n.textContent = i / 2 + 1 + '.'; f.push(n); } const s = document.createElement('span'); s.textContent = x; if (x.includes('x')) s.classList.add('x'); if (i === h.length - 1) s.classList.add('last'); f.push(s); }); $('moves').replaceChildren(...f); $('moves').scrollTop = 1e6; if (this.board2d) this.board2d.render();
   }

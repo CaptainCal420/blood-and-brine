@@ -160,6 +160,7 @@ export class Board2D {
         if (last && (last.from === sq || last.to === sq)) cell.classList.add('last');
         if (sel === sq) cell.classList.add('sel');
         if (checkSq === sq) cell.classList.add('check');
+        const rv = g.marksRv; if (rv && (rv.bad || []).includes(sq)) cell.classList.add('bad'); if (rv && (rv.good || []).includes(sq)) cell.classList.add('good'); if (rv && (rv.target || []).includes(sq)) cell.classList.add('target');
 
         if (col === 0) {
           const rk = document.createElement('span');
