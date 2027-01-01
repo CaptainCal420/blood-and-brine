@@ -8,9 +8,11 @@ const PI = Math.PI;
 let MATS;
 export function materials() {
   if (MATS) return MATS; const n = noiseTex(256, 1), S = o => new THREE.MeshStandardMaterial(o);
+  // Moonlight catching the edges, so dark coats stand clear of dark planks.
+  const rim = (m, k) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `float rf = pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 3. ); outgoingLight += ( diffuseColor.rgb * .55 + .05 ) * vec3( .62, .8, 1.1 ) * rf * ${k.toFixed(2)};\n#include <opaque_fragment>`); }; m.customProgramCacheKey = () => 'rim' + k; return m; };
   return MATS = {
-    m: S({ vertexColors: true, roughness: .84, metalness: 0, bumpMap: n, bumpScale: 1.1, side: THREE.DoubleSide }), // cloth, wood
-    k: S({ vertexColors: true, roughness: .52, metalness: 0, bumpMap: n, bumpScale: .35, side: THREE.DoubleSide }), // skin, polished leather
+    m: rim(S({ vertexColors: true, roughness: .84, metalness: 0, bumpMap: n, bumpScale: 1.1, side: THREE.DoubleSide }), 2.2), // cloth, wood
+    k: rim(S({ vertexColors: true, roughness: .52, metalness: 0, bumpMap: n, bumpScale: .35, side: THREE.DoubleSide }), 1.5), // skin, polished leather
     s: S({ vertexColors: true, roughness: .3, metalness: .9, bumpMap: n, bumpScale: .4 }), // metal
     g: new THREE.MeshBasicMaterial({ vertexColors: true }),
     gore: S({ color: 0x6d0508, roughness: .16, metalness: .05, bumpMap: n, bumpScale: 5 }), bone: S({ color: 0xeadfc6, roughness: .45 })
@@ -77,6 +79,8 @@ export const W = {
   shot() { return new Part().add(sph(.12, 24, 18), 0x25282c, 's', [0, -.02, .05]); }
 };
 
+/** Iris and pupil are painted on the eyeball, not balls of their own: they can never come through the lid. */
+const eyeCap = (r, a) => new THREE.SphereGeometry(r, 20, 8, 0, PI * 2, 0, a), gaze = x => [PI / 2 + .02, 0, x > 0 ? .05 : -.05];
 // ---------- anatomy. Head origin = neck joint, torso origin = waist, limb origin = joint, hanging down -y.
 function face(p, skin, o = {}) {
   const j = o.jaw || 1, n = o.nose || 1, w = o.fem ? .9 : 1, tint = (x, y, z) => { const b = Math.exp(-((Math.abs(x) - .075) ** 2 + (y - .19) ** 2) / .0022) * (z > .05 ? 1 : 0), t = Math.exp(-(x * x + (y - .2) ** 2) / .0012) * (z > .15 ? 1 : 0), s = (o.stubble || 0) * (y < .175 && y > .03 && z > -.02 ? 1 : 0) * Math.min(1, (.175 - y) * 22), r = b * .1 + t * .12; return [1 + r * .5 - s * .3, 1 - r - s * .3, 1 - r - s * .26]; };
@@ -84,8 +88,8 @@ function face(p, skin, o = {}) {
     E(0, .147, .152, .04, .02, .022, { k: .02 }), M2(E(.06, .238, .172, .036, .024, .032, { sub: 1, k: .028 })), M2(E(.158, .222, .004, .006, .026, .014, { sub: 1, k: .012 })), M2(K(.052, .168, .172, .068, .128, .15, .004, .004, { sub: 1, k: .02 }))], { res: .0105, k: .042, tint }), skin, 'k');
   const L = o.lips || new THREE.Color(skin).multiply(new THREE.Color(.72, .42, .4)).getHex(); p.add(sculpt([K(-.03, .143, .166, 0, .147, .177, .006, .0085), K(0, .147, .177, .03, .143, .166, .0085, .006), K(-.024, .13, .166, .024, .13, .166, .008, .008)], { res: .006, k: .006 }), L, 'k').add(cap(.0032, .055), 0x2a0c0a, 'k', [0, .1385, .175], [0, 0, PI / 2]);
   for (const x of [.057, -.057]) { if (o.patch && x > 0) { p.add(sph(.043), C.black, 'k', [x, .242, .147], [0, .25, 0], [1, .95, .5]).add(line([[.09, .27, .145], [.15, .31, .04], [.13, .33, -.09]], .007), C.black, 'k').add(line([[.03, .27, .17], [-.06, .315, .155], [-.14, .345, .05]], .007), C.black, 'k'); continue; }
-    p.add(sph(.0275, 18, 14), 0xd8d0c0, 'k', [x, .24, .135]).add(sph(.0168, 16, 12), o.eyes || 0x2c1a0e, o.glow ? 'g' : 'k', [x * .97, .239, .153], [0, 0, 0], [1, 1, .72]).add(sph(.0095, 12, 8), 0x030303, 'k', [x * .97, .239, .1602], [0, 0, 0], [1, 1, .6]).add(sph(.0028, 6, 5), 0xffffff, 'k', [x * .97 + .005, .2445, .1645], [0, 0, 0], .5);
-    p.add(new THREE.SphereGeometry(.0305, 18, 8, 0, PI * 2, 0, PI * .43), skin, 'k', [x, .24, .135], [.5, 0, x > 0 ? .16 : -.16]).add(new THREE.SphereGeometry(.0302, 18, 6, 0, PI * 2, PI * .72, PI * .28), skin, 'k', [x, .24, .135], [.1, 0, 0]); if (!o.nobrow) p.add(sculpt([K(x * .42, .279, .168, x * 1.0, .292, .164, .0095, .0095), K(x * 1.0, .292, .164, x * 1.62, .283, .138, .0095, .005)], { res: .007, k: .01 }), o.hair || C.hair, 'm'); if (o.fem) p.add(line([[x - .03, .243, .152], [x, .262, .163], [x + .03, .243, .152]], .0035), 0x120808, 'k'); }
+    p.add(sph(.0275, 18, 14), 0xd8d0c0, 'k', [x, .24, .135]).add(eyeCap(.0279, .6), o.eyes || 0x2c1a0e, o.glow ? 'g' : 'k', [x, .24, .135], gaze(x)).add(eyeCap(.0282, .33), 0x030303, 'k', [x, .24, .135], gaze(x)).add(sph(.0017, 8, 6), 0xffffff, 'k', [x * .97 + .0045, .2445, .1625]);
+    p.add(new THREE.SphereGeometry(.0305, 22, 10, 0, PI * 2, 0, PI * .275), skin, 'k', [x, .24, .135], [.5, 0, x > 0 ? .16 : -.16]).add(new THREE.SphereGeometry(.0302, 18, 6, 0, PI * 2, PI * .72, PI * .28), skin, 'k', [x, .24, .135], [.1, 0, 0]); if (!o.nobrow) p.add(sculpt([K(x * .42, .279, .168, x * 1.0, .292, .164, .0095, .0095), K(x * 1.0, .292, .164, x * 1.62, .283, .138, .0095, .005)], { res: .007, k: .01 }), o.hair || C.hair, 'm'); if (o.fem) p.add(line([[x - .03, .243, .152], [x, .262, .163], [x + .03, .243, .152]], .0035), 0x120808, 'k'); }
   if (o.scar) p.add(line([[-.098, .3, .125], [-.09, .26, .148], [-.088, .2, .142], [-.075, .165, .145]], .0045), 0x8a3a30, 'k'); return p;
 }
 const lerpN = (A, f) => { const x = f * (A.length - 1), i = Math.min(A.length - 2, Math.floor(x)); return A[i] + (A[i + 1] - A[i]) * (x - i); };

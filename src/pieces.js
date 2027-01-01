@@ -76,6 +76,11 @@ function standTop(color, type) {
   }
   const p = new THREE.Mesh(standG, standM[k]); p.rotation.order = 'YXZ'; p.receiveShadow = true; p.visible = false; return p;
 }
+/** The soft dark where a figure meets what it stands on. */
+let shadeG, shadeM; const footShade = type => {
+  if (!shadeM) { const [c, g] = canvas(128), q = g.createRadialGradient(64, 64, 6, 64, 64, 62); q.addColorStop(0, 'rgba(8,5,3,.95)'); q.addColorStop(.45, 'rgba(8,5,3,.55)'); q.addColorStop(1, 'rgba(8,5,3,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); shadeM = new THREE.MeshBasicMaterial({ map: canvasTex(c), transparent: true, depthWrite: false, opacity: .62 }); shadeG = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2); }
+  const m = new THREE.Mesh(shadeG, shadeM); m.scale.set(...(type === 'n' ? [.8, 1, 1.35] : type === 'p' ? [.78, 1, .7] : [1, 1, .9])); m.visible = false; m.renderOrder = 1; return m;
+};
 const discG = {};
 function disc(color) {
   if (!discG[color]) { const q = new Part(); q.add(cyl(.74, .8, .07, 32), color === 'w' ? 0xc9a673 : 0x8a5a2e, 'm', [0, .035, 0]).add(tor(.755, .026, PI * 2, 40), color === 'w' ? C.brass : 0xe8e2d0, 's', [0, .07, 0], [PI / 2, 0, 0]); q.add(tor(.68, .011, PI * 2, 40), color === 'w' ? 0xff4a20 : 0x2a78e8, 'g', [0, .075, 0], [PI / 2, 0, 0]); discG[color] = q.tpl(); } return inst(discG[color]);
@@ -85,7 +90,7 @@ export class Piece {
   constructor(scene, color, type) {
     this.scene = scene; this.color = color; this.type = type; this.key = color + type; const t = this.t = template(this.key);
     this.root = new THREE.Group(); this.root.userData.piece = this; scene.add(this.root); this.rig = new THREE.Group(); this.rig.scale.setScalar(t.scale); this.root.add(this.rig);
-    this.base = disc(color); this.root.add(this.base); this.home = V3(0, .07, 0); this.rig.position.copy(this.home);
+    this.base = disc(color); this.root.add(this.base); this.shade = footShade(type); this.root.add(this.shade); this.home = V3(0, .07, 0); this.rig.position.copy(this.home);
     const J = this.j = {}, mk = (n, par, x, y, z, tpl) => { const g = inst(tpl); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.name = n; par.add(g); return J[n] = g; };
     mk('body', this.rig, 0, 0, 0); mk('lower', J.body, 0, 1.0, 0, t.lo); mk('upper', J.body, 0, 1.03, 0, t.up); mk('head', J.upper, 0, .64, .01, t.h); mk('hat', J.head, 0, .33, 0, t.hat);
     mk('thR', J.lower, -.13, -.06, 0, t.thigh); mk('thL', J.lower, .13, -.06, 0, t.thigh); mk('shR', J.thR, 0, -.43, 0, t.shin); mk('shL', J.thL, 0, -.43, 0, t.shin);
@@ -121,7 +126,7 @@ export class Piece {
   symbol(mode, board = true, bare = false, classic2d = false) {
     if (board) { this.stow(true); if (!this.busy) this.resetPose(); } this.bare = bare;
     const flat = !!(board && classic2d);
-    this.classicTile.visible = flat;
+    this.classicTile.visible = flat; this.shade.visible = board && !flat && !this.bast;
     this.rig.visible = !flat; this.mount(!!board);
     if (this.bast) this.bast.visible = !flat;
     if (flat) {
@@ -131,7 +136,7 @@ export class Piece {
     }
     if (bare) this.base.visible = false; else if (board) this.base.visible = !this.bast; // bare: symbols are off, so no stand either
     const [wide, tall] = (board && SHAPE[this.type]) || [1, 1], rs = this.t.scale; this.rig.scale.set(rs * wide, rs * tall, rs * wide); if (!this.bast) this.mark.position.y = 2.1 * rs * tall + 1.1 + (this.type === 'k' ? .15 : 0); // pawns short, bishops tall and thin, on the board only: the kill-cams are staged at natural size
-    const on = mode === 'base', S = this.size = board ? SMALL : 1, k = (on ? STAND : 1) / S; this.mark.visible = mode === 'head'; this.plate.visible = on; this.root.scale.setScalar(S); this.base.scale.set(k, 1 / S, k); this.mark.scale.setScalar((this.type === 'k' || this.type === 'q' ? .62 : .5) / S); this.hit.scale.set(1 / S, 1, 1 / S); this.fit(0, 0);
+    const on = mode === 'base', S = this.size = board ? SMALL : 1, k = (on ? STAND : 1) / S; this.shade.visible &&= !on; this.shade.position.y = (bare ? .018 : .078) / S; this.mark.visible = mode === 'head'; this.plate.visible = on; this.root.scale.setScalar(S); this.base.scale.set(k, 1 / S, k); this.mark.scale.setScalar((this.type === 'k' || this.type === 'q' ? .62 : .5) / S); this.hit.scale.set(1 / S, 1, 1 / S); this.fit(0, 0);
   }
   /** Shift the figure towards (x, z), as far as it can go with its weapons still inside the square. */
   fit(x, z) {
