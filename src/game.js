@@ -11,17 +11,17 @@ import { Net } from './net.js?v=15';
 import { Rival, CALICO } from './rival.js?v=10';
 import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js';
 import { VFX } from './vfx.js?v=2';
-import { World } from './world.js?v=11';
+import { World } from './world.js?v=12';
 import { GameAudio } from './audio.js?v=5';
 import { Quips, ENCORES } from './quips.js?v=5';
-import { GLEAM } from './models.js?v=4'; import { Bonds } from './bonds.js?v=2'; import { Career } from './career.js?v=1'; import { Roster } from './roster.js?v=1';
+import { GLEAM } from './models.js?v=5'; import { Bonds } from './bonds.js?v=2'; import { Career } from './career.js?v=1'; import { Roster } from './roster.js?v=1';
 import { Lips } from './lips.js?v=1';
-import { Piece, Gibs } from './pieces.js?v=13';
-import { Antics } from './antics.js?v=6';
+import { Piece, Gibs } from './pieces.js?v=14';
+import { Antics } from './antics.js?v=7';
 import { Board2D } from './board2d.js?v=6';
-import { Director, EXECUTIONS } from './cutscenes.js?v=8';
-import { CUTS } from './gallows.js?v=6';
-import { Endings, ENDINGS } from './endings.js?v=6';
+import { Director, EXECUTIONS } from './cutscenes.js?v=9';
+import { CUTS } from './gallows.js?v=7';
+import { Endings, ENDINGS } from './endings.js?v=7';
 
 const $ = s => document.getElementById(s), VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, GL = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }, V = '\uFE0E';
 export const NAMES = { wk: 'Captain Calico', wq: 'Bloody Anne', wb: 'Bone Seer', wn: 'Hook Raider', wr: 'Broadside Tower', wp: 'Deckhand', bk: 'The Lord Admiral', bq: 'The Queen of England', bb: 'Lieutenant', bn: 'Boatswain', br: 'Gun Deck', bp: 'Royal Marine' };
@@ -127,11 +127,13 @@ class Game {
   /** Compile every effect shader up front so the first kill does not stutter. */
   warm() { const p = V3(0, -30, 0), v = this.vfx; v.blood(p, V3(0, 1, 0), 4, 1, .5); v.mist(p, 2, .5); v.sparks(p, 2, 1, [1, 1, 1]); v.puff(p, 2); v.explode(p, .3); v.ring(p, 0xffffff, 1, .3); v.bolt(p, p.clone().setY(-28), 0xffffff, .2); v.beam(p, p.clone().setY(-28), { color: 0xffffff, w: .01, life: .1 }); for (const k of ['wood', 'steel', 'bone', 'flesh', 'brass', 'cloth']) v.shard(k, p, 1, 1); this.world.decals.splat(0, 0); this.world.decals.crater(0, 0); this.world.decals.update(1); v.update(.001, 600); const X = new Piece(this.scene, 'b', 'p'); X.pos.set(0, -30, 0); const cut = ['head', 'armR', 'upper', 'thL'].map(n => X.detach(n)); const K = this.keep = new THREE.Group(); this.scene.add(K); K.position.y = -30; this.world.tentacle({ base: V3(0, -30, 0) }); K.add(new THREE.Mesh(new THREE.SphereGeometry(.1, 6, 4), new THREE.MeshStandardMaterial({ color: 0x222222, roughness: .5, metalness: .7, emissive: 0xff4a10 }))); this.renderer.setRenderTarget(this.composer.renderTarget1); this.renderer.compile(this.scene, this.camera); this.renderer.setRenderTarget(null); this.dof.enabled = true; this.composer.render(.01); this.dof.enabled = false; X.dispose(); cut.forEach(o => o && this.scene.remove(o)); const T = this.world.tents.pop(); T.m.visible = T.s.visible = K.visible = false; /* disposing these would throw the compiled shaders away */ this.world.reset(); v.clear(); this.world.decals.clear(); v.shake = 0; }
   _post() {
-    const t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); t.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); const e = this.composer = new EffectComposer(this.renderer, t); e.addPass(new RenderPass(this.scene, this.camera)); this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .5, 1); e.addPass(this.bloom); e.addPass(new OutputPass());
+    const t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); t.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); const e = this.composer = new EffectComposer(this.renderer, t); e.addPass(new RenderPass(this.scene, this.camera)); this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .42, .5, 1);
+    // One broken pixel (NaN) fed to the glow spreads into a black box, so wash the picture first: max() drops NaN, min() drops infinity.
+    this.wash = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'uniform sampler2D tDiffuse;varying vec2 v;void main(){gl_FragColor=vec4(min(max(texture2D(tDiffuse,v).rgb,vec3(0.)),vec3(500.)),1.);}' }); this.wash.material.depthTest = this.wash.material.depthWrite = false; e.addPass(this.wash); e.addPass(this.bloom); e.addPass(new OutputPass());
     // depth of field for the kill-cams, focused on whatever the director is looking at
     this.dof = new ShaderPass({
       uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, uF: { value: 4 }, uA: { value: 0 }, uR: { value: new THREE.Vector2(1, 1) }, uN: { value: new THREE.Vector2(.08, 420) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `uniform sampler2D tDiffuse,tDepth;uniform float uF,uA;uniform vec2 uR,uN;varying vec2 v;float z(vec2 p){float d=texture2D(tDepth,p).r;return uN.x*uN.y/(uN.y-d*(uN.y-uN.x));}float coc(float d){return clamp((abs(d-uF)-uF*.16)/d,0.,1.)*uA;}
-      void main(){float d0=z(v),c0=coc(d0);vec3 s=texture2D(tDiffuse,v).rgb;float w=1.;for(int i=1;i<29;i++){float f=float(i),r=sqrt(f/28.),a=f*2.39996;vec2 o=vec2(cos(a),sin(a))*r*uA*.011*vec2(uR.y/uR.x,1.);vec2 p=v+o;float d=z(p),c=d>d0?min(coc(d),c0):coc(d);float k=smoothstep(r*uA-.12,r*uA+.04,c)*step(.001,uA);s+=min(texture2D(tDiffuse,p).rgb,vec3(6.))*k;w+=k;}gl_FragColor=vec4(s/w,1.);}` }); this.dof.material.depthTest = this.dof.material.depthWrite = false; this.dof.enabled = false; const dr = this.dof.render.bind(this.dof); this.dof.render = (r, wb, rb, ...x) => { this.dof.uniforms.tDepth.value = rb.depthTexture; dr(r, wb, rb, ...x); }; e.insertPass(this.dof, 1);
+      void main(){float d0=z(v),c0=coc(d0);vec3 s=max(texture2D(tDiffuse,v).rgb,vec3(0.));float w=1.;for(int i=1;i<29;i++){float f=float(i),r=sqrt(f/28.),a=f*2.39996;vec2 o=vec2(cos(a),sin(a))*r*uA*.011*vec2(uR.y/uR.x,1.);vec2 p=v+o;float d=z(p),c=d>d0?min(coc(d),c0):coc(d);float k=smoothstep(r*uA-.12,r*uA+.04,c)*step(.001,uA);s+=min(max(texture2D(tDiffuse,p).rgb,vec3(0.)),vec3(6.))*k;w+=k;}gl_FragColor=vec4(s/w,1.);}` }); this.dof.material.depthTest = this.dof.material.depthWrite = false; this.dof.enabled = false; const dr = this.dof.render.bind(this.dof); this.dof.render = (r, wb, rb, ...x) => { this.dof.uniforms.tDepth.value = rb.depthTexture; dr(r, wb, rb, ...x); }; e.insertPass(this.dof, 1);
     this.fx = new ShaderPass({
       uniforms: { tDiffuse: { value: null }, uT: { value: 0 }, uP: { value: 0 }, uK: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `uniform sampler2D tDiffuse;uniform float uT,uP,uK;varying vec2 v;float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       void main(){vec2 d=v-.5;float r=dot(d,d);float a=.0012+.012*uP+.0014*uK;vec3 c=vec3(texture2D(tDiffuse,v-d*a*(1.+r*4.)).r,texture2D(tDiffuse,v).g,texture2D(tDiffuse,v+d*a*(1.+r*4.)).b);float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.08+.12*uK);c=mix(c,c*c*(3.-2.*c),.25+.2*uK);c*=1.-smoothstep(.12,.62,r)*(.5+.25*uK);c+=(h(v*913.+uT)-.5)*.028;gl_FragColor=vec4(c,1.);}` }); e.addPass(this.fx);

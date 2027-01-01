@@ -39,7 +39,7 @@ export class Part {
   two(geo, color, mat, p, r = [0, 0, 0], s) { this.add(geo, color, mat, p, r, s); const g = this.b[mat].at(-1).clone(), P = g.attributes.position, N = g.attributes.normal, I = g.index.array; for (let i = 0; i < P.count; i++) { P.setX(i, -P.getX(i)); N.setX(i, -N.getX(i)); } for (let i = 0; i < I.length; i += 3) { const t = I[i]; I[i] = I[i + 1]; I[i + 1] = t; } this.b[mat].push(g); return this; }
   /** Bake a finished part into this one. */
   put(q, p, r = [0, 0, 0], s = 1) { const m = new THREE.Matrix4().compose(V3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), V3(s, s, s)); for (const k in q.b) for (const g of q.b[k]) this.b[k].push(g.clone().applyMatrix4(m)); return this; }
-  tpl() { const t = {}; for (const k in this.b) if (this.b[k].length) t[k] = mergeGeometries(this.b[k]); return t; }
+  tpl() { const t = {}; for (const k in this.b) for (const g of this.b[k]) { const N = g.attributes.normal; for (let i = 0; i < N.count; i++) if (!(Math.hypot(N.getX(i), N.getY(i), N.getZ(i)) > 1e-6)) N.setXYZ(i, 0, 1, 0); } for (const k in this.b) if (this.b[k].length) t[k] = mergeGeometries(this.b[k]); return t; }
 }
 export function inst(tpl) { const g = new THREE.Group(), M = materials(); if (!tpl) return g; for (const k in tpl) { const m = new THREE.Mesh(tpl[k], M[k]); m.castShadow = k !== 'g'; m.receiveShadow = !'sbg'.includes(k); g.add(m); } return g; }
 

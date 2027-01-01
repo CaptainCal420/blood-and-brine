@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { V3, rand, pick, clamp, lerp, ease, onBoard, overboard, ballistic, sqToPos, HALF, RIM, WATER_Y, GRAV } from './util.js';
 const PI = Math.PI, UP = V3(0, 1, 0);
-import { GAIT, gallop, blendGait } from './steeds.js?v=5';
+import { GAIT, gallop, blendGait } from './steeds.js?v=6';
 export const EXECUTIONS = { wk: 'Crown & Cleave', wq: 'Scissor Guillotine', wr: '32-Pounder Obliteration', wn: 'Ride-By & Trample', wb: 'Abyssal Tentacle Rip', wp: 'Gut & Grenade', bk: 'Court-Martial Execution', bq: 'Grapeshot & Guillotine', bb: 'Red-Mist Headshot', bn: 'Cavalry Anchor Drop', br: 'Double-Shotted Broadside', bp: 'Bayonet Skewer' };
 const KNEEL = { hip: [0, -.5, 0], thR: [-.05, 0, -.1], thL: [-.05, 0, .1], shR: [1.5, 0, 0], shL: [1.5, 0, 0] };
 const FLAIL = () => ({ armR: [rand(-2.6, -.6), rand(-.5, .5), -rand(.3, 1.2)], armL: [rand(-2.6, -.6), rand(-.5, .5), rand(.3, 1.2)], foreR: [-rand(.2, 1.2), 0, 0], foreL: [-rand(.2, 1.2), 0, 0], thR: [rand(-1, .5), 0, -.15], thL: [rand(-1, .5), 0, .15], shR: [rand(.1, 1.2), 0, 0], shL: [rand(.1, 1.2), 0, 0], head: [rand(-.5, .3), rand(-.5, .5), 0] });
