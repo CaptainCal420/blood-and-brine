@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Chess } from 'chess.js';
 import { Net } from './net.js?v=13';
-import { Rival, CALICO } from './rival.js?v=2';
+import { Rival, CALICO } from './rival.js?v=3';
 import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js';
 import { VFX } from './vfx.js';
 import { World } from './world.js?v=4';
