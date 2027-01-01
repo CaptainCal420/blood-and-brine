@@ -21,9 +21,10 @@ export class Rival {
     $('rv-voice').onchange = e => { try { localStorage.setItem('bb-voice', e.target.checked ? 1 : 0); } catch { /* private mode */ } if (!e.target.checked) this.hush(); };
     try { const s = localStorage.getItem('bb-style') === 'three' && document.querySelector('[name=mode][value=three]'); if (s) s.checked = true; } catch { /* private mode */ }
     for (const r of $('rivalpick').querySelectorAll('input')) r.onchange = () => { try { localStorage.setItem('bb-style', r.value); } catch { /* private mode */ } };
-    this.study = false; this.turnAt = 0; this.nagged = false;
+    this.future = []; this.study = false; this.turnAt = 0; this.nagged = false;
     $('rv-hint').onclick = () => { this.hint(); $('rv-hint').blur(); };
     $('rv-undo').onclick = () => { this.takeBack(); $('rv-undo').blur(); };
+    $('rv-redo').onclick = () => { this.forward(); $('rv-redo').blur(); };
     $('rv-back').onclick = () => this.answer(true);
     $('rv-on').onclick = () => this.answer(false);
     $('rv-review').onclick = () => { $('over').hidden = true; this.open(this.last); };
@@ -88,7 +89,7 @@ export class Rival {
     return !!h;
   }
   begin() {
-    this.bests = 0; this.nudge = null; this.study = document.querySelector('[name=mode]:checked').value !== 'three'; if (this.study) $('rv-coach').checked = true; // studying without the coach would be just playing
+    this.future = []; this.bests = 0; this.nudge = null; this.study = document.querySelector('[name=mode]:checked').value !== 'three'; if (this.study) $('rv-coach').checked = true; // studying without the coach would be just playing
     $('rv-back').textContent = this.study ? 'Rewind' : 'Take it back'; this.turnAt = performance.now(); this.nagged = false;
     this.backs = this.study ? Infinity : 3; this.used = 0; this.asked = 0; this.last = null; this.localMoments = []; this.clue = this.missed = this.cheer = this.pause = null; this.streak = 0;
     this.settle(false); this.hush(); this.panel();
@@ -113,6 +114,7 @@ export class Rival {
     $('rv').classList.toggle('review', !!this.reviewing);
     $('rv-left').textContent = this.reviewing ? '' : this.study ? 'Study: rewind as often as you like' : `Take-backs left: ${this.backs}`;
     $('rv-hint').disabled = !this.g.human() || this.g.over;
+    $('rv-redo').hidden = !this.study; $('rv-redo').disabled = !this.future.length || this.g.over || !this.g.human();
     $('rv-undo').disabled = this.g.over || (!this.study && !this.backs) || this.g.chess.history().length < (this.g.mode === 'b' ? 2 : 1);
   }
   text(t) { $('rv-text').textContent = t; }
@@ -258,6 +260,14 @@ export class Rival {
     await g.undo(); this.turnAt = performance.now(); this.nagged = false; this.panel();
     this.text(this.study ? 'Taken back. Have another look.' : `Taken back. ${this.backs} left.`);
     const p = mine && g.at(mine.from); if (p) g.vfx.ring(p.pos.clone().setY(.08), 0x7fd4ff, 2.2, .6);
+  }
+  /** Studying: step forward again through what was taken back. Playing any new move starts a new line. */
+  forward() {
+    const g = this.g; if (!this.on || !this.study || this.choose || this.taking || g.busy || g.over || !g.human() || !this.future.length) return;
+    const line = this.future.pop(); let m = null; g.epoch++; this.hush(); this.bests = 0; this.after = null; g.sel = g.marksRv = null;
+    for (const u of line) { m = g.chess.move({ from: u.from, to: u.to, promotion: u.promotion }); if (m.captured) g.kills[m.color].push(m.captured); g.wake(m); }
+    g.lastMove = m; g.setup(); g.audio.sfx('select'); g.next(); this.turnAt = performance.now(); this.nagged = false; this.panel();
+    const n = this.future.length; this.text(n ? `Forward again. ${n} more to go.` : "Forward again. That's where you were.");
   }
   /** What the last hint had in mind, so the next move can be judged against it. */
   keep(stage, move) {
