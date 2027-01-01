@@ -11,7 +11,7 @@
   <title>Blood & Brine: Calico's Reckoning</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23500a10'/><text x='16' y='25' font-size='24' text-anchor='middle' fill='%23e0a83a'>&#9818;</text></svg>">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
   <script
     type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","chess.js":"./vendor/chess.js"}}</script>
 </head>
@@ -44,14 +44,14 @@
   </aside>
 
   <aside id="right" class="panel">
-    <h2>Ship's Log</h2>
+    <h2>Ship's Log <button id="pgn" title="Copy the moves, to paste into another chess app">Copy</button></h2>
     <div id="moves" tabindex="0" aria-label="Move list"></div>
     <form id="order"><input id="san" autocomplete="off" spellcheck="false" placeholder="Type a move, e.g. Nf3"
         aria-label="Type a move"><button>Send</button></form>
   </aside>
 
   <nav id="bar" class="panel">
-    <button id="new">New game</button><button id="undo">Undo</button><button id="pgn">Copy PGN</button><button
+    <button id="new">New game</button><button id="undo">Undo</button><button
       id="flip">Flip</button>
     <span class="sep"></span>
     <label>Board <select id="deck">
@@ -67,16 +67,16 @@
         <option value="off">3D Only</option>
         <option value="classic">Classic 2D</option>
       </select></label>
-    <label>Gore <select id="gore">
-        <option value="brutal">Brutal</option>
-        <option value="standard">Standard</option>
-      </select></label>
-    <label>Kill-cam <select id="kc">
-        <option value="cinematic">Cinematic</option>
-        <option value="fast">Fast gore</option>
-        <option value="skip">Skip</option>
-      </select></label>
-    <label>AI <select id="lvl">
+    <span class="sep"></span>
+    <button id="more" aria-expanded="false" aria-controls="drawer">Settings</button><button id="hide"
+      title="Hide everything but the board (H)">Hide display</button>
+  </nav>
+  <button id="home" title="Back to the default camera (C)">Reset camera</button>
+  <div id="props" role="status"></div>
+  <button id="show" title="Show the display (H)">Show display</button>
+  <section id="drawer" class="panel" aria-label="Settings" hidden>
+    <h2>Battle</h2>
+    <label>Opponent <select id="lvl">
         <option value="0">Powder Monkey</option>
         <option value="1">Deckhand</option>
         <option value="2" selected>Boatswain</option>
@@ -84,14 +84,15 @@
         <option value="4">Kraken</option>
         <option value="5">Captain Calico (Adapts)</option>
       </select></label>
-    <span class="sep"></span>
-    <button id="more" aria-expanded="false" aria-controls="drawer">Sound &amp; view</button><button id="hide"
-      title="Hide everything but the board (H)">Hide display</button>
-  </nav>
-  <button id="home" title="Back to the default camera (C)">Reset camera</button>
-  <div id="props" role="status"></div>
-  <button id="show" title="Show the display (H)">Show display</button>
-  <section id="drawer" class="panel" hidden>
+    <label>Kill-cam <select id="kc">
+        <option value="cinematic">Cinematic</option>
+        <option value="fast">Fast gore</option>
+        <option value="skip">Skip</option>
+      </select></label>
+    <label>Gore <select id="gore">
+        <option value="brutal">Brutal</option>
+        <option value="standard">Standard</option>
+      </select></label>
     <h2>Sound</h2>
     <label>Master <input type="range" id="v-master" min="0" max="1" step=".01"></label>
     <label>Music <input type="range" id="v-music" min="0" max="1" step=".01"></label>
@@ -169,16 +170,17 @@
     </div>
   </div>
 
-  <div id="over" class="modal" hidden>
-    <div class="card">
+  <section id="over" aria-labelledby="otitle" hidden>
+    <div class="headline">
       <h1 id="otitle"></h1>
       <p id="otext"></p>
-      <div class="btns"><button id="again" class="go">Fight again</button><button id="look">Survey the carnage</button>
-        <button id="rv-review" hidden></button>
-      </div>
-      <p id="rv-score"></p>
     </div>
-  </div>
+    <div class="deckrow">
+      <p id="rv-score"></p>
+      <div class="btns"><button id="again" class="go">Fight again</button><button id="rv-review" hidden></button><button
+          id="look">See the board</button></div>
+    </div>
+  </section>
 
   <aside id="rv" class="panel" aria-label="Captain Calico" hidden>
     <img src="assets/calico.jpg" alt="Captain Calico">
@@ -249,7 +251,7 @@
           rel="noopener">Credits and licences</a></p>
     </div>
   </div>
-  <script type="module" src="src/game.js?v=25"></script>
+  <script type="module" src="src/game.js?v=26"></script>
 </body>
 
 </html>

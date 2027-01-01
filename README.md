@@ -14,7 +14,7 @@ The page must be served; opening index.html directly will not work, because brow
 - When the Navy wins, Captain Calico is hanged while the White Ensign is raised. The big flag and the chair only appear in these endings.
 - Blood fades by about half every 9 seconds (scorch marks every 45). Body parts stay.
 - Two boards, picked on the start screen or under Board on the bottom bar (switch any time, the choice is remembered): Pirate (storm, black sails, ghost sharks, rats, parrot) and Navy (clear dawn, dolphins, whale, gulls, ship's cat, gun drill).
-- Gore, kill-cam speed and AI level are on the bottom bar. Volumes, your own music and quality are under Sound & view.
+- Opponent level, kill-cam speed, gore, volumes, your own music and quality are all under **Settings** on the bottom bar.
 
 `npm test` runs the headless Chrome checks (about three minutes; needs `npm install` and Chrome).
 
