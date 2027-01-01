@@ -7,7 +7,7 @@
   <title>Blood & Brine: Calico's Reckoning</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23500a10'/><text x='16' y='25' font-size='24' text-anchor='middle' fill='%23e0a83a'>&#9818;</text></svg>">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
   <script
     type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","chess.js":"./vendor/chess.js"}}</script>
 </head>
@@ -179,6 +179,7 @@
   <aside id="rv" class="panel" aria-label="Captain Calico" hidden>
     <img src="assets/calico.jpg" alt="Captain Calico">
     <div id="rv-skill" class="rv-skill">Matching your skill…</div>
+    <div id="rv-left"></div>
     <p id="rv-text" aria-live="polite"></p>
     <div id="rv-offer" hidden><span id="rv-why"></span>
       <div class="pair"><button id="rv-back">Take it back</button><button id="rv-on">Play on</button></div>
@@ -211,6 +212,9 @@
             first. He borrowed the Navy.</span></label>
         <label><input type="radio" name="mode" value="cb" disabled><span><b>Fight Calico as Navy</b>He leads his own
             crew.</span></label>
+        <p class="both how">How do you want to play him?</p>
+        <label><input type="radio" name="style" value="study" checked><span><b>Study</b>Slip up and he shows you the better move and why. Rewind as often as you like. No score.</span></label>
+        <label><input type="radio" name="style" value="three"><span><b>Three take-backs</b>A real fight. Three rewinds for the whole game, and the score counts.</span></label>
         <p id="rivalnote" class="both"></p>
       </fieldset>
       <h2>Choose your board</h2>
@@ -236,7 +240,7 @@
           rel="noopener">Credits and licences</a></p>
     </div>
   </div>
-  <script type="module" src="src/game.js?v=17"></script>
+  <script type="module" src="src/game.js?v=18"></script>
 </body>
 
 </html>

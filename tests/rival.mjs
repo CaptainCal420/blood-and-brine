@@ -5,7 +5,7 @@ const s = await serve(0), url = `http://localhost:${s.address().port}/`, b = awa
 p.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); }); p.on('pageerror', e => errs.push('uncaught ' + e)); const E = (f, a) => p.evaluate(f, a), W = (f, a, t = 25000) => p.waitForFunction(f, a, { timeout: t }), shot = n => shots && p.screenshot({ path: `${shots}/${n}.png` });
 const yours = () => W(() => !BB.busy && !BB.thinking && BB.human() && !BB.dir.active), move = async m => { await p.fill('#san', m); await p.press('#san', 'Enter'); };
 try {
-  await p.goto(`${url}?calico=w&service=${port}`); await W(() => window.BB && !document.getElementById('go').disabled, null, 60000); await W(() => document.querySelector('[name=mode][value=cw]').checked); await shot('start');
+  await p.goto(`${url}?calico=w&service=${port}`); await W(() => window.BB && !document.getElementById('go').disabled, null, 60000); await W(() => document.querySelector('[name=mode][value=cw]').checked); await shot('start'); await p.evaluate(() => { document.querySelector('[name=style][value=three]').checked = true; });
   await p.click('#go'); await W(() => BB.started && BB.rival.on); await p.selectOption('#kc', 'skip'); await W(() => BB.rival.spoke > 0); ok(true, 'he greets you out loud');
   await move('d4'); await W(() => BB.chess.history().length === 2); ok(await E(() => BB.chess.history()[1] === 'Nf6'), 'he steers into the Catalan'); await yours();
   await p.click('#rv-hint'); await W(() => /pawn|Catalan/.test(document.getElementById('rv-text').textContent)); await p.click('#rv-hint'); await W(() => BB.marksRv && BB.marksRv.good.join() === 'c2,c4'); ok(true, 'two hints lead to c4'); await shot('hint');
