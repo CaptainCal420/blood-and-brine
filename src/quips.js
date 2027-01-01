@@ -13,6 +13,11 @@ export const QUIPS = {
   br: ['Sir, one does not juggle a fortress!', 'The masonry is listed, you know.', 'Straight lines. Even you can manage straight lines.'],
   bp: ['Permission to stay put, sir?', "Begging your pardon, sir, I'm going to be sick.", 'I just polished these boots, sir!'],
 };
+/** A queen made from a pawn greets you by how many queens that makes. Clips: s_<queen>_up<1-5>.mp3 */
+export const ENCORES = {
+  wq: ['Did you miss me, handsome?', 'Two queens? You lucky dog!', "Three of me? Now you're just being greedy.", 'Four queens! Somebody warn the Navy.', "I've lost count, darling. Keep 'em coming!"],
+  bq: ['One has returned. Do stand up straight.', 'Two queens? You lucky devil.', 'Three of us. We shall need more tea.', 'Four queens. Now you are simply showing off.', 'Do stop, dear. The palace is full!']
+};
 const PATIENCE = 3; // pick-ups it will put up with; the next one, and every second one after that, gets a remark
 
 export class Quips {

@@ -11,7 +11,7 @@ The page must be served; opening index.html directly will not work, because brow
 - Free camera: scroll or pinch zooms on whatever is under the pointer, drag turns, right-drag or arrow keys move, `+`/`-` zoom. `C` or **Reset camera** returns to the default view. `Space` skips a kill-cam, `U` undo, `F` flip, `M` cycles the piece symbols (above heads, on stands, off), `H` hides or shows the display. On stands turns each piece's whole stand into its chess symbol. Off removes the stands too.
 - Cinematic kill-cams run about 8 to 10 seconds; Fast gore and Skip are much shorter.
 - When the pirates win, the Lord Admiral walks the plank. There are seven creatures; none repeats until you have seen them all. Space skips it. Captain Calico directs it from his chair.
-- When the Navy wins, Captain Calico is hanged while the White Ensign is raised. The big flag and the chair only appear in these endings.
+- When the Navy wins, Captain Calico is hanged out over the sea, until one of five things cuts the rope (a stray shot, lightning, a parrot, Bloody Anne's dagger or the Kraken). He swims for it and the White Ensign goes up. A promoted pawn transforms on camera, and a new queen greets you by how many queens you have. The big flag and the chair only appear in these endings.
 - Blood fades by about half every 9 seconds (scorch marks every 45). Body parts stay.
 - Two boards, picked on the start screen or under Board on the bottom bar (switch any time, the choice is remembered): Pirate (storm, black sails, ghost sharks, rats, parrot) and Navy (clear dawn, dolphins, whale, gulls, ship's cat, gun drill).
 - Opponent level, kill-cam speed, gore, volumes, your own music and quality are all under **Settings** on the bottom bar.

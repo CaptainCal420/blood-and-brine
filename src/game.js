@@ -13,12 +13,13 @@ import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js'
 import { VFX } from './vfx.js?v=2';
 import { World } from './world.js?v=7';
 import { GameAudio } from './audio.js?v=4';
-import { Quips } from './quips.js?v=1';
+import { Quips, ENCORES } from './quips.js?v=2';
 import { Piece, Gibs } from './pieces.js?v=9';
 import { Antics } from './antics.js?v=3';
 import { Board2D } from './board2d.js?v=6';
-import { Director, EXECUTIONS } from './cutscenes.js?v=4';
-import { Endings, ENDINGS } from './endings.js';
+import { Director, EXECUTIONS } from './cutscenes.js?v=5';
+import { CUTS } from './gallows.js?v=2';
+import { Endings, ENDINGS } from './endings.js?v=2';
 
 const $ = s => document.getElementById(s), VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }, GL = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }, V = '\uFE0E';
 export const NAMES = { wk: 'Captain Calico', wq: 'Bloody Anne', wb: 'Bone Seer', wn: 'Hook Raider', wr: 'Broadside Tower', wp: 'Deckhand', bk: 'The Lord Admiral', bq: 'The Queen of England', bb: 'Lieutenant', bn: 'Boatswain', br: 'Gun Deck', bp: 'Royal Marine' };
@@ -204,7 +205,10 @@ class Game {
   async animate(m) {
     const A = this.at(m.from), to = sqToPos(m.to); if (!A) return; const vs = m.isEnPassant() ? m.to[0] + m.from[1] : m.to, Vv = m.captured ? this.at(vs) : null; if (Vv) { const key = A.key + '>' + Vv.key; this.kills[m.color].push(m.captured); await this.dir.play(A, Vv, to); this.logKill(A, Vv, m); this.gore_(); } else await this.dir.move(A, to); A.sq = m.to;
     if (m.isKingsideCastle() || m.isQueensideCastle()) { const r = m.to[1], R = this.at((m.isKingsideCastle() ? 'h' : 'a') + r); if (R) { const d = (m.isKingsideCastle() ? 'f' : 'd') + r; await this.dir.move(R, sqToPos(d)); R.sq = d; } }
-    if (m.promotion) { const p = to.clone(); this.vfx.bolt(p.clone().setY(9), p, 0xffe0a0, .4, .6); this.vfx.explode(p.clone().setY(.8), .5); this.audio.sfx('thunder'); this.audio.sfx('horn', { v: .7 }); A.dispose(); this.pieces.splice(this.pieces.indexOf(A), 1); this.spawn(m.color, m.promotion, m.to); }
+    if (m.promotion) {
+      const key = m.color + m.promotion, swap = () => { A.dispose(); this.pieces.splice(this.pieces.indexOf(A), 1); return this.spawn(m.color, m.promotion, m.to); }, n = Math.min(5, 1 + this.pieces.filter(p => p.key === key && !p.dead).length), line = ENCORES[key]?.[n - 1]; if (line && this.audio.ctx) this.audio._quip(`${key}_up${n}`);
+      await this.dir.promote(A, swap, `${NAMES[key]} ${m.promotion === 'r' ? 'is raised' : 'rises'}`, () => { if (line) this.audio.quip(`${key}_up${n}`); return line; });
+    }
   }
   after(m) {
     const c = this.chess, t = c.turn(); this.refresh(); this.rival.moved(); const kills = this.kills.w.length + this.kills.b.length; let heavy = 0; for (const r of c.board()) for (const s of r) if (s && s.type !== 'p') heavy += VAL[s.type]; this.audio.setStage(c.isGameOver() || heavy <= 20 ? 2 : kills >= 3 ? 1 : 0);
@@ -214,7 +218,7 @@ class Game {
   async finish(res) {
     if (this.over) return; if (!res) this.rival.over(); const c = this.chess, ep = this.epoch, by = res ? 'surrender' : 'checkmate'; if (this.level === CALICO && 'wb'.includes(this.mode) && !this.rival.study) { const loser = res ? res.loser : (c.isCheckmate() ? c.turn() : null); this.engine.finishMatch(loser ? (loser !== this.mode ? 1 : 0) : 0.5); } this.over = true; this.refresh(); this.net._panel(); let t, x; if (res ? res.loser : c.isCheckmate()) {
       const L = res ? res.loser : c.turn(), K = this.at(this.find('k', L)); this.busy = true; const won = L === 'b', dead = this.kills.w.length + this.kills.b.length, n = Math.max(1, Math.ceil(c.history().length / 2)); let E = null; if (won) E = await this.endings.play(K); else await this.endings.hang(K); this.pieces = this.pieces.filter(p => p !== K); this.busy = false; if (ep !== this.epoch) return; if (!won) this.audio.say('g_win', 1);
-      t = won ? E.title : 'Rule, Britannia'; x = won ? `The Crimson Tide wins by ${by} in ${n} move${n > 1 ? 's' : ''}. ${E.text} ${this.endings.bag.seen.length} of ${ENDINGS.length} endings discovered.` : `The Royal Navy wins by ${by} in ${n} move${n > 1 ? 's' : ''}. ${dead} dead, and Captain Calico swung beneath the ensign.`;
+      t = won ? E.title : 'Rule, Britannia'; x = won ? `The Crimson Tide wins by ${by} in ${n} move${n > 1 ? 's' : ''}. ${E.text} ${this.endings.bag.seen.length} of ${ENDINGS.length} endings discovered.` : `The Royal Navy wins by ${by} in ${n} move${n > 1 ? 's' : ''}. ${dead} dead, and Captain Calico hung over the sea ${CUTS[this.endings.gal?.fate]?.text || 'for a while'}. He was last seen swimming.`;
     }
     else { t = 'Dead in the Water'; x = res ? 'The captains shake hands. A draw is agreed.' : c.isStalemate() ? 'Stalemate. No legal move, no victor.' : c.isInsufficientMaterial() ? 'Draw. Too few left alive to finish it.' : c.isThreefoldRepetition() ? 'Draw by threefold repetition.' : 'Draw by the fifty-move rule.'; } $('otitle').textContent = t; $('otext').textContent = x; $('over').hidden = false; $('again').focus();
   }
@@ -244,7 +248,7 @@ class Game {
   setGore(v) { this.goreLevel = v; const b = v === 'brutal'; this.vfx.gore = b ? 1 : .22; this.world.decals.on = b; this.world.decals.bloodL.m.visible = b; this.gibs.max = b ? 90 : 0; if (!b) this.gibs.trim(); }
   gore_() { if (this.goreLevel !== 'brutal') setTimeout(() => this.gibs.trim(), 2500); }
   setQuality(v) { this.quality = v; const lo = v === 'low'; this.renderer.shadowMap.enabled = !lo; this.bloom.enabled = true; this.scene.traverse(o => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; }); }
-  killcam(on, title, A, Vv) { document.body.classList.toggle('kc', on); $('skip').hidden = !on || this.dir.speedMode === 'skip'; this.fx.uniforms.uK.value = on ? 1 : 0; if (this.board2d) this.board2d.setCutscene(on); if (on) { $('killtitle').firstChild.textContent = title; $('killtitle').lastChild.textContent = A ? `${NAMES[A.key]} takes ${NAMES[Vv.key]}` : `${NAMES[Vv.key]} ${Vv.color === 'w' ? 'hangs for piracy' : 'is lost to the deep'}`; } }
+  killcam(on, title, A, Vv) { document.body.classList.toggle('kc', on); $('skip').hidden = !on || this.dir.speedMode === 'skip'; this.fx.uniforms.uK.value = on ? 1 : 0; if (this.board2d) this.board2d.setCutscene(on); if (on) { $('killtitle').firstChild.textContent = title; $('killtitle').lastChild.textContent = typeof Vv === 'string' ? Vv : A ? `${NAMES[A.key]} takes ${NAMES[Vv.key]}` : `${NAMES[Vv.key]} ${Vv.color === 'w' ? 'hangs for piracy' : 'is lost to the deep'}`; } }
   logKill(A, Vv, m) { const l = document.createElement('li'), b = document.createElement('b'); b.textContent = EXECUTIONS[A.key]; l.append(b, `${NAMES[A.key]} took ${NAMES[Vv.key]} on ${m.to}`); $('log').prepend(l); while ($('log').children.length > 6) $('log').lastChild.remove(); }
   refresh() {
     const c = this.chess, t = c.turn(), b = $('banner'); b.className = (t === 'b' ? 'b' : '') + (c.inCheck() && !this.over ? ' check' : ''); $('turn').textContent = this.over ? 'The battle is over' : t === 'w' ? 'The Crimson Tide' : 'The Royal Navy'; const nm = ['Powder Monkey', 'Deckhand', 'Boatswain', 'Captain', 'Kraken', 'Captain Calico'][this.level]; const calTag = this.rival && this.rival.up && this.rival.skillLabel ? `Calico (${this.rival.skillLabel.replace('Matched: ', '')})` : `Calico (~${this.engine.matchedElo} Elo)`; $('status').textContent = !this.started ? '' : this.over ? '' : (c.inCheck() ? 'Check! ' : '') + (this.thinking ? this.level === CALICO ? `${calTag} is plotting…` : `Stockfish (${nm}) is plotting…` : this.net && this.net.on ? this.net.status(this.human()) : this.human() ? 'Your orders?' : '');
