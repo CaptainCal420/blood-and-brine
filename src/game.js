@@ -11,7 +11,7 @@ import { Net } from './net.js?v=14';
 import { Rival, CALICO } from './rival.js?v=5';
 import { V3, sqToPos, posToSq, canvas, canvasTex, clamp, rand } from './util.js';
 import { VFX } from './vfx.js?v=2';
-import { World } from './world.js?v=4';
+import { World } from './world.js?v=5';
 import { GameAudio } from './audio.js';
 import { Piece, Gibs } from './pieces.js?v=5';
 import { Board2D } from './board2d.js?v=6';

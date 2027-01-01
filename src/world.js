@@ -271,10 +271,24 @@ export class World {
   /** A body hit the water: splash, stain, and ring the dinner bell. */
   feed(b) { const p = b.h.position, big = b.e.length() > .45; this.vfx.splash(p, big ? 1.5 : .7, 0); this.audio.sfx('splash', { v: big ? 1 : .5 }); if (b.flesh) { this.vfx.splash(p, .5, 1); this.frenzy(p, big ? 3.4 : 2); this.queue.push(b); } }
   eat(b) { b.dead || this.gibs.remove(b); }
-  /** Something below wants its share: a tentacle bats corpses off the board. */
+  /** Something below wants its share: a tentacle climbs over the nearest rail, takes the corpse and carries it back over the side. It never comes up through the deck. */
   sweep(b, delay = 0) {
-    const T = new Tentacle(this.scene, { r: .17, len: 2.8 }), p = b.h.position, dst = overboard(p, 2.4), d = dst.clone().sub(p).setY(0).normalize(); T.base.set(p.x - d.x * .75, -.7, p.z - d.z * .75); T.vis = false; let hit = false;
-    this.task(1.5, (k, t) => { if (b.dead || b.water) { if (!hit) { T.vis = false; return; } } T.vis = true; const up = ease.out(clamp(k / .28)) * (1 - ease.in(clamp((k - .7) / .3))), sw = ease.io(clamp((k - .3) / .18)); T.grow = Math.max(.02, up); T.fn = T.sway(V3(d.x * lerp(-1.3, 2.4, sw), 0, d.z * lerp(-1.3, 2.4, sw)), 2.6, .3); if (sw > .55 && !hit && !b.dead) { hit = true; b.asleep = false; b.still = 0; b.t = 0; const D = Math.hypot(dst.x - p.x, dst.z - p.z), tt = clamp(D / 10, .7, 1.15); p.y += .15; b.v.copy(ballistic(p, dst, tt)); b.w.set(rand(-9, 9), rand(-5, 5), rand(-9, 9)); this.audio.sfx('slap', { v: .8 }); this.vfx.blood(p, V3(0, .6, 0), 30, 4, .8); } }, () => T.dispose(), delay); this.tents.push(T); if (!delay) this.vfx.shard('wood', V3(T.base.x, .1, T.base.z), 6, 3);
+    const p = b.h.position, out = overboard(p, 1.9), base = V3(out.x, WATER_Y - 1.4, out.z), T = new Tentacle(this.scene, { r: .3, len: 9, taper: .72, base }); T.vis = false; T.grow = 1; T.side = base;
+    let hold = false, done = false, from = null, grab = null; const q = base.clone(), high = 3.5, over = V3(out.x, 2.2, out.z), rot = V3(rand(-2, 2), rand(-1, 1), rand(-2, 2));
+    // The root stays outside the hull; the curve goes up, across above the crew's heads, and down to the tip.
+    T.fn = u => { const v = 1 - u, rise = T.rise || 0, w = Math.sin(this.t * 2.6 + u * 5) * .22 * u * v * 4, a = V3(base.x, lerp(base.y, 6.2, rise), base.z), c = V3(lerp(q.x, base.x, .22), lerp(base.y, Math.max(q.y + 1.5, 4.6), rise), lerp(q.z, base.z, .22)); return base.clone().multiplyScalar(v * v * v).addScaledVector(a, 3 * v * v * u).addScaledVector(c, 3 * v * u * u).addScaledVector(q, u * u * u).add(V3(w, 0, w)); };
+    const drop = () => { if (!hold) return; hold = false; if (b.dead) return; b.held = false; b.asleep = false; b.still = 0; b.t = 0; const o = V3(out.x - p.x, 0, out.z - p.z); b.v.set(o.x, -1, o.z); b.w.copy(rot).multiplyScalar(2); };
+    this.task(2.5, k => {
+      if (!T.vis) { if (b.dead || b.water || b.held) { done = true; return; } T.vis = true; this.vfx.splash(V3(out.x, WATER_Y, out.z), 1.1, 0); }
+      if (done) return; if (!hold && !from && (b.dead || b.water)) { from = q.clone(); T.k0 = k; }
+      if (!hold && !from) { // over the rail and down on to it
+        T.rise = ease.out(clamp(k / .2)); const a = ease.io(clamp((k - .08) / .26)), d = ease.in(clamp((k - .32) / .1)); q.set(lerp(base.x, p.x, a), lerp(lerp(base.y, high, ease.out(clamp(k / .2))), p.y + .1, d), lerp(base.z, p.z, a));
+        if (k >= .42) { hold = true; grab = p.clone(); b.held = true; b.asleep = false; this.audio.sfx('slap', { v: .8 }); this.vfx.blood(p, V3(0, .6, 0), 24, 3.5, .8); }
+      } else if (hold) { // up, across and out over the side
+        const a = ease.io(clamp((k - .46) / .3)), l = ease.out(clamp((k - .42) / .16)); q.set(lerp(grab.x, over.x, a), lerp(lerp(grab.y, high, l), over.y, a), lerp(grab.z, over.z, a)); p.copy(q).y -= .12; b.h.rotation.x += rot.x * .02; b.h.rotation.z += rot.z * .02;
+        if (k >= .77) { from = q.clone(); T.k0 = k; drop(); }
+      } else { const e = ease.in(clamp((k - T.k0) / (1 - T.k0))); q.lerpVectors(from, base, e); T.rise = 1 - e; }
+    }, () => { drop(); T.dispose(); }, delay); this.tents.push(T);
   }
   task(d, fn, done, delay = 0) { this.tasks.push({ t: -delay, d, fn, done }); }
   tentacle(o) { const t = new Tentacle(this.scene, o); this.tents.push(t); return t; }
