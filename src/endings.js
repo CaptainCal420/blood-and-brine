@@ -1,10 +1,10 @@
 // Pirate victory: the Lord Admiral walks the plank, and something different is waiting every time.
 import * as THREE from 'three';
 import { V3, rand, pick, clamp, lerp, ease, WATER_Y, RIM } from './util.js';
-import { Piece } from './pieces.js';
-import { Part, inst, tor, box } from './models.js';
-import { captainsChair, Hanging } from './gallows.js?v=2';
-import { Megalodon, SeaSerpent, Angler, Crab, Drowned, Maw } from './creatures.js';
+import { Piece } from './pieces.js?v=10';
+import { Part, inst, tor, box } from './models.js?v=2';
+import { captainsChair, Hanging } from './gallows.js?v=3';
+import { Megalodon, SeaSerpent, Angler, Crab, Drowned, Maw } from './creatures.js?v=2';
 const PI = Math.PI, Z = 3, ROOT = 9, TIP = 13.4, TOP = 1.15, CX = V3(1, 0, 0), CHAIR = V3(6.9, 0, -1.8), AIM = V3(TIP, 0, Z).sub(CHAIR).setY(0).normalize();
 const step = (x, a, b) => ease.io(clamp((x - a) / (b - a)));
 export const ENDINGS = [

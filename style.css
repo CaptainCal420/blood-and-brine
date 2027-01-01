@@ -113,6 +113,8 @@ fieldset label{cursor:pointer;position:relative}fieldset input{position:absolute
 #rv .play{flex-wrap:wrap}#rv .play button{flex:1 1 40%;white-space:nowrap}.bare #rv .play #rv-undo,.bare #rv .play #rv-redo{flex:1}#rv .play button{flex-basis:28%;padding-left:6px;padding-right:6px}#rv-redo[hidden]{display:none}
 #quip{position:fixed;left:0;top:0;z-index:19;pointer-events:none;max-width:min(270px,74vw);padding:8px 13px 9px;border-radius:12px;font-size:17px;line-height:1.25;font-weight:600;text-align:center;box-shadow:0 5px 18px #000a;animation:quip .22s ease-out}#quip[hidden]{display:none}#quip::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0}
 #quip.pirate{background:#f0dfb4;color:#2c1608;border:2px solid #7a4a1e}#quip.pirate::after{border-top-color:#7a4a1e}#quip.navy{background:#f7f8fb;color:#14233f;border:2px solid #b8923c}#quip.navy::after{border-top-color:#b8923c}
+#quip.chat{font-size:15px;max-width:min(230px,60vw);padding:5px 10px 6px;opacity:.94}
+#quip b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.72;margin-bottom:1px}
 @keyframes quip{from{opacity:0;scale:.8}60%{scale:1.05}}@media (prefers-reduced-motion:reduce){#quip{animation:none}}
 /* The end of a battle: the title floats over the party and the buttons keep to the bottom edge. Nothing is dimmed, and the camera still turns. */
 #over{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:20px 16px 18px;pointer-events:none;text-align:center}#over .btns{pointer-events:auto}

@@ -11,7 +11,7 @@
   <title>Blood & Brine: Calico's Reckoning</title>
   <link rel="icon"
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23500a10'/><text x='16' y='25' font-size='24' text-anchor='middle' fill='%23e0a83a'>&#9818;</text></svg>">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=23">
   <script
     type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/","chess.js":"./vendor/chess.js"}}</script>
 </head>
@@ -97,6 +97,11 @@
     <label>Master <input type="range" id="v-master" min="0" max="1" step=".01"></label>
     <label>Music <input type="range" id="v-music" min="0" max="1" step=".01"></label>
     <label>Weapons &amp; gore <input type="range" id="v-sfx" min="0" max="1" step=".01"></label>
+    <label>Crew chatter <select id="talk">
+        <option value="some">Now and then</option>
+        <option value="lots">Never shut up</option>
+        <option value="off">Off</option>
+      </select></label>
     <label>Voices <input type="range" id="v-voice" min="0" max="1" step=".01"></label>
     <label>Your friend <input type="range" id="v-chat" min="0" max="1" step=".01" value="1"></label>
     <label>Score <select id="score">
@@ -251,7 +256,7 @@
           rel="noopener">Credits and licences</a></p>
     </div>
   </div>
-  <script type="module" src="src/game.js?v=27"></script>
+  <script type="module" src="src/game.js?v=28"></script>
 </body>
 
 </html>

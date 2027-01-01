@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { V3, rand, pick, clamp, lerp, ease, onBoard, overboard, ballistic, sqToPos, HALF, RIM, WATER_Y, GRAV } from './util.js';
 const PI = Math.PI, UP = V3(0, 1, 0);
-import { GAIT, gallop, blendGait } from './steeds.js?v=2';
+import { GAIT, gallop, blendGait } from './steeds.js?v=3';
 export const EXECUTIONS = { wk: 'Crown & Cleave', wq: 'Scissor Guillotine', wr: '32-Pounder Obliteration', wn: 'Ride-By & Trample', wb: 'Abyssal Tentacle Rip', wp: 'Gut & Grenade', bk: 'Court-Martial Execution', bq: 'Grapeshot & Guillotine', bb: 'Red-Mist Headshot', bn: 'Cavalry Anchor Drop', br: 'Double-Shotted Broadside', bp: 'Bayonet Skewer' };
 const KNEEL = { hip: [0, -.5, 0], thR: [-.05, 0, -.1], thL: [-.05, 0, .1], shR: [1.5, 0, 0], shL: [1.5, 0, 0] };
 const FLAIL = () => ({ armR: [rand(-2.6, -.6), rand(-.5, .5), -rand(.3, 1.2)], armL: [rand(-2.6, -.6), rand(-.5, .5), rand(.3, 1.2)], foreR: [-rand(.2, 1.2), 0, 0], foreL: [-rand(.2, 1.2), 0, 0], thR: [rand(-1, .5), 0, -.15], thL: [rand(-1, .5), 0, .15], shR: [rand(.1, 1.2), 0, 0], shL: [rand(.1, 1.2), 0, 0], head: [rand(-.5, .3), rand(-.5, .5), 0] });
@@ -113,7 +113,7 @@ export class Director {
   }
   // 2 ── Bloody Anne: Scissor Guillotine
   /** The queens die in their own voices. */
-  scream(V, o) { this.audio.sfx(V.key === 'wq' ? 'scream_wq' : V.key === 'bq' ? 'scream_bq' : 'scream', o); }
+  scream(V, o) { this.audio.sfx(V.key === 'wq' ? 'scream_wq' : V.key === 'bq' ? 'scream_bq' : 'scream', o); const a = this.audio; if (a.ctx?.state === 'running') a.lips?.speak(V, a.buf['scream_' + V.key] || a.buf.scream1); }
   async x_wq({ A, V, f, s, P, D }) {
     this.audio.say('q_hello', 1);
     A.pos.copy(P(-Math.min(D, 3.4), 0, 0)); this.shot(P(-1.6, 2.2, 1.4), P(-.7, 0, 1.2), 44, .22, ease.out3); this.crumble(V); this.audio.sfx('whoosh'); const a = A.pos.clone(), b = P(-1.12, 0, 0), y0 = A.root.rotation.y; A.pose.armR = [-1.2, -1.2, -.2]; A.pose.armL = [-1.2, 1.2, .2]; A.pose.wR = [-1, .1, .2]; A.pose.wL = [1, .1, .2]; A.pose.foreR = A.pose.foreL = [-.1, 0, 0]; await this.tw(.52, (k, r) => { A.pos.lerpVectors(a, b, k); A.pos.y = Math.sin(r * PI) * .35; A.root.rotation.y = y0 + k * PI * 4; A.apply(); if (!this.skipping) this.vfx.beam(A.tip('wR', .5), A.tip('wR', 1.05), { color: 0xff6060, w: .012, life: .1, gain: 1, alpha: .5 }); }); A.root.rotation.y = y0; A.pos.y = 0; this.stagger(V);

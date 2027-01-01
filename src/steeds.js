@@ -1,6 +1,6 @@
 // What the knights ride on the board: a white Navy charger, and a black horse in a skull mask for the pirates. The board uses one solid rearing horse; the kill-cams use a jointed one (Mount) that can gallop, rear and stamp.
 import * as THREE from 'three';
-import { Part, inst, C, HAT, cyl, sph, cone, tor } from './models.js';
+import { Part, inst, C, HAT, cyl, sph, cone, tor } from './models.js?v=2';
 import { E, K, M2, sculpt, line, sheet } from './sculpt.js';
 const PI = Math.PI, B = .017;
 /** Smooth run of capsules through points [x,y,z,r]. */

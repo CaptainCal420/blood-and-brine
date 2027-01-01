@@ -1,8 +1,10 @@
 // Twelve characters on a segmented dismemberment rig, plus the rigid-body world their pieces fall into.
 import * as THREE from 'three';
 import { V3, rand, clamp, lerp, onBoard, sqToPos, canvas, canvasTex, GRAV, WATER_Y } from './util.js';
-import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js';
-import { steed, SADDLE, Mount } from './steeds.js?v=2';
+import { materials, Part, inst, C, DEF, SHEATH, bastion, cyl, tor } from './models.js?v=2';
+import { addMouth } from './lips.js?v=1';
+import { crewHead } from './crew.js?v=1';
+import { steed, SADDLE, Mount } from './steeds.js?v=3';
 const PI = Math.PI, RIDE = { horse: .88, man: .77, film: { horse: 1.22, man: 1 }, thR: [-1.0, .1, -.62], thL: [-1.0, -.1, .62], shR: [1.25, 0, .3], shL: [1.25, 0, -.3], armR: [-.55, .12, -.14], armL: [-.55, -.12, .14], foreR: [-.95, .3, 0], foreL: [-.95, -.3, 0] }; // knights ride on the board and fight on foot in the kill-cams
 export { materials };
 // ---------- poses. Joint eulers (YXZ); wR/wL are weapon directions in body space.
@@ -32,8 +34,11 @@ const EASY = { wk: AKIMBO, wq: { ...AKIMBO, thR: [.1, 0, -.1], thL: [-.1, 0, .1]
 const TPL = {};
 function template(key) {
   if (TPL[key]) return TPL[key]; const d = DEF[key](), t = { scale: d.scale, rest: d.rest, bastion: d.bastion, foregrip: d.foregrip, hideW2: d.hideW2 };
-  for (const k of ['lo', 'up', 'h', 'hat', 'w1', 'w2', 'extra']) t[k] = d[k] && d[k].tpl(); for (const k of ['thigh', 'shin', 'uarm', 'farm', 'stars']) t[k] = d[k]; t.sheath = SHEATH[key] && SHEATH[key]().tpl(); return TPL[key] = t;
+  for (const k of ['lo', 'up', 'h', 'hat', 'w1', 'w2', 'extra']) t[k] = d[k] && d[k].tpl(); addMouth(t.h); for (const k of ['thigh', 'shin', 'uarm', 'farm', 'stars']) t[k] = d[k]; t.sheath = SHEATH[key] && SHEATH[key]().tpl(); return TPL[key] = t;
 }
+/** A pawn's own head on the shared body. */
+const FACES = {};
+function faceOf(color, i) { const k = color + i; if (FACES[k]) return FACES[k]; const r = crewHead(color, i); return FACES[k] = { s: r.s, h: addMouth(r.h.tpl(), r.teeth) }; }
 const BAST = {};
 
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' }; const glyphTex = {};
@@ -87,12 +92,14 @@ function disc(color) {
 }
 
 export class Piece {
-  constructor(scene, color, type) {
+  /** who: which of the eight of them a pawn is, 0 to 7. */
+  constructor(scene, color, type, who = Math.floor(Math.random() * 8)) {
+    Piece.all.add(this); this.who = type === 'p' ? who : null; const face = type === 'p' && FACES[color + who]; this.plain = type === 'p' && !face; // the faces are sculpted a moment later, see dress()
     this.scene = scene; this.color = color; this.type = type; this.key = color + type; const t = this.t = template(this.key);
     this.root = new THREE.Group(); this.root.userData.piece = this; scene.add(this.root); this.rig = new THREE.Group(); this.rig.scale.setScalar(t.scale); this.root.add(this.rig);
     this.base = disc(color); this.root.add(this.base); this.shade = footShade(type); this.root.add(this.shade); this.home = V3(0, .07, 0); this.rig.position.copy(this.home);
     const J = this.j = {}, mk = (n, par, x, y, z, tpl) => { const g = inst(tpl); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.name = n; par.add(g); return J[n] = g; };
-    mk('body', this.rig, 0, 0, 0); mk('lower', J.body, 0, 1.0, 0, t.lo); mk('upper', J.body, 0, 1.03, 0, t.up); mk('head', J.upper, 0, .64, .01, t.h); mk('hat', J.head, 0, .33, 0, t.hat);
+    mk('body', this.rig, 0, 0, 0); mk('lower', J.body, 0, 1.0, 0, t.lo); mk('upper', J.body, 0, 1.03, 0, t.up); mk('head', J.upper, 0, .64, .01, face ? face.h : t.h); if (face) J.head.scale.set(...face.s); mk('hat', J.head, 0, .33, 0, t.hat);
     mk('thR', J.lower, -.13, -.06, 0, t.thigh); mk('thL', J.lower, .13, -.06, 0, t.thigh); mk('shR', J.thR, 0, -.43, 0, t.shin); mk('shL', J.thL, 0, -.43, 0, t.shin);
     mk('armR', J.upper, -.335, .52, 0, t.uarm); mk('armL', J.upper, .335, .52, 0, t.uarm); mk('foreR', J.armR, 0, -.3, 0, t.farm); mk('foreL', J.armL, 0, -.3, 0, t.farm); mk('wR', J.foreR, 0, -.33, .03, t.w1); mk('wL', J.foreL, 0, -.33, .03, t.w2);
     if (type === 'n') { const h = this.steed = steed(color); h.name = 'steed'; h.rotation.order = 'YXZ'; h.scale.setScalar(RIDE.horse / t.scale); h.visible = false; this.rig.add(h); }
@@ -140,7 +147,7 @@ export class Piece {
   }
   /** Shift the figure towards (x, z), as far as it can go with its weapons still inside the square. */
   fit(x, z) {
-    if (this.busy) return; if (this.size === 1) { this.rig.position.copy(this.home); if (this.bast) this.bast.position.set(0, 0, 0); return; } const S = this.size, F = FIT[this.key] ||= this.reach(), c = (v, lo, hi) => { const a = -INSIDE - lo * S, b = INSIDE - hi * S; return (a > b ? (a + b) / 2 : clamp(v, a, b)) / S; }, dx = c(x, F[0], F[1]), dz = c(z, F[2], F[3]);
+    if (this.busy) return; if (this.size === 1) { this.rig.position.copy(this.home); if (this.bast) this.bast.position.set(0, 0, 0); return; } const S = this.size, F = FIT[this.key + (this.who ?? '') + (this.plain ? '~' : '')] ||= this.reach(), c = (v, lo, hi) => { const a = -INSIDE - lo * S, b = INSIDE - hi * S; return (a > b ? (a + b) / 2 : clamp(v, a, b)) / S; }, dx = c(x, F[0], F[1]), dz = c(z, F[2], F[3]);
     this.rig.position.set(this.home.x + dx, this.bast ? this.home.y : this.bare ? .012 : this.home.y / S, this.home.z + dz); if (this.bast) this.bast.position.set(dx, 0, dz);
   }
   /** Footprint of figure and weapons at rest, in the piece's own space: [x0, x1, z0, z1]. */
@@ -210,11 +217,19 @@ export class Piece {
     if (n === 'shR' || n === 'shL') this._wound(o, 0, 0, 0, .085); return o;
   }
   hide(v) { this.root.visible = !v; }
-  dispose() { this.scene.remove(this.root); this.hit.geometry.dispose(); this.hit.material.dispose(); this.mark.material.dispose(); }
+  /** Sculpt one more face and put it on everybody who should have it. True while there are any left to do. */
+  static dress() {
+    let P = null; for (const p of Piece.all) if (p.plain) { P = p; break; } if (!P) return false; const f = faceOf(P.color, P.who);
+    for (const p of Piece.all) if (p.plain && p.color === P.color && p.who === P.who) { const h = p.j.head; for (const m of h.children.filter(m => m.isMesh)) h.remove(m); for (const m of [...inst(f.h).children].reverse()) { h.add(m); h.children.unshift(h.children.pop()); } h.scale.set(...f.s); p.plain = false; p.fit(0, 0); } return true;
+  }
+  /** Jaw open 0 to 1, lips rounded 0 to 1. */
+  mouth(open, round) { for (const m of this.j.head.children) if (m.morphTargetInfluences) { m.morphTargetInfluences[0] = open; m.morphTargetInfluences[1] = round; } }
+  dispose() { Piece.all.delete(this); this.scene.remove(this.root); this.hit.geometry.dispose(); this.hit.material.dispose(); this.mark.material.dispose(); }
 }
 
 // ---------- rigid bodies
 const _q = new THREE.Quaternion(), CORN = []; for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) CORN.push([x, y, z]);
+Piece.all = new Set();
 export class Gibs {
   constructor(scene, vfx) { this.scene = scene; this.vfx = vfx; this.bodies = []; this.onWater = null; this.onThud = null; this.max = 90; this.launched = 0; this.overboard = 0; }
   /** Turn a scene object into an oriented-box rigid body. fate: persist | sweep | fade */

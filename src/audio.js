@@ -102,9 +102,11 @@ export class GameAudio {
   /** A piece's own remarks: fetched only once somebody starts fiddling with it. */
   fetchQuips(key, n) { if (!this.ctx) return; for (let i = 1; i <= n; i++) this._quip(key + i); }
   _quip(id) { const q = this.quips ||= {}; return q[id] ||= fetch(`assets/audio/quips/s_${id}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.arrayBuffer(); }).then(b => this.ctx.decodeAudioData(b)).catch(() => { delete q[id]; return null; }); }
-  async quip(id) {
+  /** P: who is saying it, for the lips. */
+  async quip(id, P = null) {
+    if (this.quipper) { this.lips?.stop(this.quipper); this.quipper = null; }
     const k = this.quipN = (this.quipN || 0) + 1; if (this.quipping) { try { this.quipping.stop(); } catch { /* already over */ } this.quipping = null; } if (!id) return; this.log.push('q:' + id); if (!this.ctx || this.ctx.state !== 'running') return;
-    const b = await this._quip(id); if (!b || k !== this.quipN) return; const n = this.ctx.createBufferSource(); n.buffer = b; n.connect(this.bus.voice); n.start(); this.quipping = n; this.lastVoice = this.ctx.currentTime; this.duckMusic(.45, b.duration);
+    const b = await this._quip(id); if (!b || k !== this.quipN) return; const n = this.ctx.createBufferSource(); n.buffer = b; n.connect(this.bus.voice); n.start(); this.quipping = n; this.quipper = P; this.lips?.speak(P, b); this.lastVoice = this.ctx.currentTime; this.duckMusic(.45, b.duration);
   }
-  say(name, pri = 0) { this.log.push('v:' + name); if (!this.ctx || this.ctx.state !== 'running') return; const now = this.ctx.currentTime; if (!pri && now - this.lastVoice < 6) return; if (this._s(name, 1, 1, now, this.bus.voice)) { this.lastVoice = now; this.duckMusic(.45, 2); } }
+  say(name, pri = 0) { this.log.push('v:' + name); if (!this.ctx || this.ctx.state !== 'running') return; const now = this.ctx.currentTime; if (!pri && now - this.lastVoice < 6) return; if (this._s(name, 1, 1, now, this.bus.voice)) { this.lastVoice = now; this.lips?.speak(this.speaker?.(name), this.buf[name]); this.duckMusic(.45, 2); } }
 }

@@ -421,7 +421,7 @@ export class Rival {
   fetchTalk(t) { return this.ask('/talk', t, 15000).then(r => r && r.text ? { ...r, n: ++this.say } : null); }
   async talk(t) { const got = await this.fetchTalk(t); if (got) this.play(got); else if (t?.text) this.browserSay(t.text); }
   hush() {
-    if (this.playing) { try { this.playing.stop(); } catch { /* ended */ } this.playing = null; }
+    if (this.playing) { try { this.playing.stop(); } catch { /* ended */ } this.playing = null; if (this.king) this.g.audio.lips?.stop(this.king); }
     if (typeof speechSynthesis !== 'undefined') try { speechSynthesis.cancel(); } catch { /* ignore */ }
     $('rv')?.classList.remove('talking');
   }
@@ -439,7 +439,7 @@ export class Rival {
     s.onended = () => { if (this.playing === s) this.playing = null; $('rv').classList.remove('talking'); };
     $('rv').classList.add('talking');
     A.duckMusic(.3, b.duration);
-    s.start();
+    s.start(); this.g.quips.hush(true); A.lips?.speak(this.king = this.g.speaker('c_'), b); // the pirate king is Calico, whichever side he plays
     this.spoke = (this.spoke || 0) + 1;
   }
   // ---- going over a game
