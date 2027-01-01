@@ -12,6 +12,8 @@ The page must be served; opening index.html directly will not work, because brow
 - Cinematic kill-cams run about 8 to 10 seconds; Fast gore and Skip are much shorter.
 - When the pirates win, the Lord Admiral walks the plank. There are seven creatures; none repeats until you have seen them all. Space skips it. Captain Calico directs it from his chair.
 - The sixteen pawns are people: each has a name, a face, a voice and lines of their own, and keeps them for the whole game. Everybody on the board says something now and then (Settings, Crew chatter), and every mouth moves with the sound.
+- They know each other. Pawns have best mates, each king and queen has one favourite pawn, and bishops and knights are close to their twin: they grieve, cheer and chat accordingly (`src/bonds.js`).
+- When the game ends, only the pieces still alive are at the party. The winners dance and the losers are their captives. Kill-cam captions are off by default (Settings, Captions).
 - When the Navy wins, Captain Calico is hanged out over the sea, until one of five things cuts the rope (a stray shot, lightning, a parrot, Bloody Anne's dagger or the Kraken). He swims for it and the White Ensign goes up. A promoted pawn transforms on camera, and a new queen greets you by how many queens you have. The big flag and the chair only appear in these endings.
 - Blood fades by about half every 9 seconds (scorch marks every 45). Body parts stay.
 - Two boards, picked on the start screen or under Board on the bottom bar (switch any time, the choice is remembered): Pirate (storm, black sails, ghost sharks, rats, parrot) and Navy (clear dawn, dolphins, whale, gulls, ship's cat, gun drill).

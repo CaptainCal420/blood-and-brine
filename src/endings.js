@@ -1,9 +1,10 @@
 // Pirate victory: the Lord Admiral walks the plank, and something different is waiting every time.
 import * as THREE from 'three';
 import { V3, rand, pick, clamp, lerp, ease, WATER_Y, RIM } from './util.js';
-import { Piece } from './pieces.js?v=10';
+import { Piece } from './pieces.js?v=11';
 import { Part, inst, tor, box } from './models.js?v=2';
-import { captainsChair, Hanging } from './gallows.js?v=3';
+import { Party } from './party.js?v=1';
+import { captainsChair, Hanging } from './gallows.js?v=4';
 import { Megalodon, SeaSerpent, Angler, Crab, Drowned, Maw } from './creatures.js?v=2';
 const PI = Math.PI, Z = 3, ROOT = 9, TIP = 13.4, TOP = 1.15, CX = V3(1, 0, 0), CHAIR = V3(6.9, 0, -1.8), AIM = V3(TIP, 0, Z).sub(CHAIR).setY(0).normalize();
 const step = (x, a, b) => ease.io(clamp((x - a) / (b - a)));
@@ -48,9 +49,8 @@ export class Endings {
     const d = this.d; for (const p of d.pieces()) if (!p.dead) p.stow(false); const all = d.pieces().filter(p => p !== K && !p.dead), W = all.filter(p => p.color === 'w'), N = all.filter(p => p.color === 'b'); this.moved = all; for (const p of all) { p.stash = false; p.base.visible = false; } this.cal = W.find(p => p.type === 'k'); this.crew = [];
     const spots = []; for (const [x, zs] of [[7.9, [2, -2, 3.5, -3.6]], [6.1, [1.7, -1.7, 3.3, -3.2, 4.7]], [4.4, [0, 1.6, -1.6, 3.2, -3.1, 4.6]], [2.7, [.8, -.8, 2.4, -2.4, 4]], [1, [0, 1.6, -1.6, 3.2, -3.1, 4.6]]]) for (const z of zs) spots.push([x + rand(-.18, .18), Z + z + rand(-.15, .15)]); for (let i = spots.length; i--;) if (Math.hypot(spots[i][0] - CHAIR.x, spots[i][1] - CHAIR.z) < 2.1 || (spots[i][0] > 6.8 && spots[i][1] < Z)) spots.splice(i, 1); const guns = [[7.6, -5.6], [7.6, -8], [7.6, 7.9]];
     const join = (p, s, a) => { p.busy = true; p.mark.visible = false; p.pos.set(s[0], 0, s[1]); p.root.rotation.y = Math.atan2(TIP - 1 - s[0], Z - s[1]) + rand(-.15, .15); if (p.bast) { p.root.rotation.y = PI / 2; } this.crew.push({ p, ph: rand(6.28), sp: rand(.85, 1.2), hop: p.bast ? 0 : rand(.12, .3), arm: pick(['R', 'L', 'B']), rest: structuredClone(p.rest) }); };
-    this.jailer = W.find(p => p.type === 'p'); if (!this.jailer) { this.jailer = new Piece(d.scene, 'w', 'p'); this.extras.push(this.jailer); } Object.assign(this.jailer, { busy: true }); this.jailer.base.visible = this.jailer.mark.visible = false;
-    const order = ['q', 'n', 'b', 'p']; for (const p of W.filter(p => p.type !== 'k' && p !== this.jailer).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type))) { const s = p.bast ? guns.shift() : spots.shift(); s ? join(p, s) : p.stash = true; }
-    while (this.crew.length < 13 && spots.length) { const p = new Piece(d.scene, 'w', pick(['p', 'p', 'p', 'n', 'b'])); this.extras.push(p); p.base.visible = false; join(p, spots.shift()); }
+    this.jailer = ['p', 'n', 'b', 'q'].map(t => W.find(p => p.type === t)).find(Boolean) || this.nobody('w'); this.jailer.busy = true; this.jailer.base.visible = this.jailer.mark.visible = false;
+    const order = ['q', 'n', 'b', 'p']; for (const p of W.filter(p => p.type !== 'k' && p !== this.jailer).sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type))) { const s = p.bast ? guns.shift() : spots.shift(); s ? join(p, s) : p.stash = true; } // only the living: nobody is hired for the occasion
     N.forEach((p, i) => { p.busy = true; p.mark.visible = false; const n = Math.min(8, N.length), c = i % 8, r = Math.floor(i / 8); p.pos.set((c - (n - 1) / 2) * 1.55 - 1.2, 0, -3.6 - r * 1.9); p.root.rotation.y = .5; if (!p.bast) this.kneel(p); for (const w of ['wR', 'wL']) p.j[w].visible = false; });
   }
   kneel(p) { p.blend({ ik: 0, hip: [0, -.5, 0], thR: [-.05, 0, -.1], thL: [-.05, 0, .1], shR: [1.5, 0, 0], shL: [1.5, 0, 0], upper: [.12, 0, 0], head: [.45, 0, 0], armR: [-2.5, 0, -.55], armL: [-2.5, 0, .55], foreR: [-1.5, 0, .5], foreL: [-1.5, 0, -.5] })(1); }
@@ -61,7 +61,7 @@ export class Endings {
   /** Per-frame life for the party; keeps going behind the result card. */
   update(dt) {
     if (this.beast) this.beast.update(dt); if (!this.on || dt <= 0) return; const t = this.t += dt, d = this.d, v = d.vfx, joy = this.joy || 0; if (this.navy) this.updateNavy(dt, t); if (this.seat && this.cal) this.seated();
-    if (!this.navy) for (const c of this.crew) { const p = c.p, s = Math.sin(t * (joy ? 9 : 5.5) * c.sp + c.ph), up = joy || .55, q = p.pose; if (!p.bast) p.pos.y = Math.max(0, s) * c.hop * (joy ? 1.5 : .35); q.ik = 0; const R = c.arm !== 'L', L = c.arm !== 'R'; if (R) { q.armR = [-1.4 - up * 1.3 + s * .3, 0, -.28]; q.foreR = [-.55 - s * .35, 0, 0]; q.wR = [-.15, 1, .25 + s * .3]; } if (L) { q.armL = [-1.4 - up * 1.3 - s * .3, 0, .28]; q.foreL = [-.55 + s * .35, 0, 0]; q.wL = [.15, 1, .25]; } q.upper = [-.06 * joy + s * .05, Math.sin(t * 2.1 + c.ph) * .18, 0]; q.head = [-.12 * joy, Math.sin(t * 1.4 + c.ph) * .25, 0]; q.thR = [-.12 - Math.max(0, s) * .5 * joy, 0, -.12]; q.thL = [.1, 0, .12]; q.shR = [Math.max(0, s) * .8 * joy, 0, 0]; p.apply(); }
+    if (this.fete) this.fetePose(dt); else if (!this.navy) for (const c of this.crew) { const p = c.p, s = Math.sin(t * (joy ? 9 : 5.5) * c.sp + c.ph), up = joy || .55, q = p.pose; if (!p.bast) p.pos.y = Math.max(0, s) * c.hop * (joy ? 1.5 : .35); q.ik = 0; const R = c.arm !== 'L', L = c.arm !== 'R'; if (R) { q.armR = [-1.4 - up * 1.3 + s * .3, 0, -.28]; q.foreR = [-.55 - s * .35, 0, 0]; q.wR = [-.15, 1, .25 + s * .3]; } if (L) { q.armL = [-1.4 - up * 1.3 - s * .3, 0, .28]; q.foreL = [-.55 + s * .35, 0, 0]; q.wL = [.15, 1, .25]; } q.upper = [-.06 * joy + s * .05, Math.sin(t * 2.1 + c.ph) * .18, 0]; q.head = [-.12 * joy, Math.sin(t * 1.4 + c.ph) * .25, 0]; q.thR = [-.12 - Math.max(0, s) * .5 * joy, 0, -.12]; q.thL = [.1, 0, .12]; q.shR = [Math.max(0, s) * .8 * joy, 0, 0]; p.apply(); }
     if (joy && this.cal && this.calJoy) { const s = Math.sin(t * 5), q = this.cal.pose; q.armR = [-2.75 + s * .12, 0, -.2]; q.foreR = [-.15, 0, 0]; q.wR = [0, 1, .12]; q.armL = [-.9 + s * .2, 0, .9]; q.foreL = [-.4, 0, 0]; q.upper = [-.12, s * .08, 0]; q.head = [-.18, 0, 0]; this.cal.apply(); }
     if (this.show && this.show.navy) { if ((this.show.t -= dt) <= 0) { this.show.t = ++this.show.n < 9 ? .75 : rand(5, 9); this.salute(); } } else if (this.show) { this.show.t -= dt; if (this.show.t <= 0) { this.show.n++; this.show.t = this.show.n < 14 ? rand(.28, .55) : rand(1.1, 2.4); this.firework(this.show.n < 14 ? .5 : .22); if (this.show.n % 4 === 1 && this.show.n < 24) this.salute(); } }
   }
@@ -94,11 +94,11 @@ export class Endings {
     this.tense(K); if (cal) { throne('feed', 3.5, 2.9, 2.6); say('c_feed'); await wait(1.3); sfx('whoosh'); await wait(1.4); } d.A = jl;
     // 4. He looks down. It looks up.
     d.ui.killcam(true, E.title.toUpperCase(), null, K); for (const s of w.sharks) s.r.visible = false; jl.resetPose(); jl.pos.x = 8.7; jl.pos.y = this.h(8.7); let ok = true; const c = { d, w, v, K, cal: jl, E, sfx, say, S, tw, wait, B: this.beast, tip: V3(TIP, this.h(TIP), Z), end: this }; try { await this['x_' + id](c); } catch (e) { ok = false; console.error('ending failed', id, e); } d.follow = null; this.wob = false; K.root.visible = false;
-    if (cal) { throne('laugh', 3.4, 2.7, 2.4); say('c_laugh'); await wait(2.4); } this.seat = null; jl.pos.set(5.3, 0, Z); this.crew.push({ p: jl, ph: 1, sp: 1, hop: .25, arm: 'R' });
+    if (cal) { throne('laugh', 3.4, 2.7, 2.4); say('c_laugh'); await wait(2.4); } this.seat = null; jl.pos.set(5.3, 0, Z); if (!jl.ghost) this.crew.push({ p: jl, ph: 1, sp: 1, hop: .25, arm: 'R' });
     // 5. Party.
     this.joy = 1; w.hoist('w'); w.raise(0); for (const s of w.sharks) s.r.visible = true; if (cal) { cal.resetPose(); cal.pos.set(9.0, TOP, Z); cal.face(V3(.35, 0, 1)); this.calJoy = true; } this.bend(0); this.show = { t: 0, n: 0 }; if (!d.skipping) au.victory(true); sfx('cheer', { v: 1 }); for (const p of this.moved) if (p !== cal && this.crew.some(q => q.p === p)) p.root.visible = true;
     for (const q of this.crew) q.p.root.rotation.y += rand(-.5, .5); S([14.4, 1.9, Z + 4.8], [7.8, 2.6, Z - .4], 46); S([13.2, 2.3, Z + 4.1], [7.8, 2.75, Z - .4], 43, 2.8, ease.io); await wait(.7); say('c_rum'); await wait(2.3);
-    S([4, 2.6, -3.5], [0, 5.2, -11.7], 44); S([2.8, 3.2, -4.6], [1.2, 5.2, -11.7], 40, 2.4, ease.lin); tw(1.9, k => w.raise(k), ease.io); await wait(2.4); w.raise(1); S([14.5, 2.6, Z + 8], [4, 3.2, -1], 52); await S([21, 8.6, Z + 13], [2.5, 2.4, -1.5], 46, 4.4, ease.io);
+    this.party('w', cal); S([4, 2.6, -3.5], [0, 5.2, -11.7], 44); S([2.8, 3.2, -4.6], [1.2, 5.2, -11.7], 40, 2.4, ease.lin); tw(1.9, k => w.raise(k), ease.io); await wait(2.4); w.raise(1); await this.feteShots(S, wait);
     d.ui.killcam(false); C.position.copy(cam.p).copy(d.drift(cam.p, cam.l)); C.fov = 46; C.updateProjectionMatrix(); d.controls.target.copy(cam.l); d.active = false; d.skipping = false; d.V = d.A = null; d.stop = d.slowT = 0; d.tempo = 1; for (const p of [...this.moved, ...this.extras]) p.root.visible = !p.stash; K.dead = true; K.dispose(); if (this.ropes) this.d.scene.remove(this.ropes); if (this.beast) this.beast.g.visible = false; au.victory(true); this.last = { id, ok }; return E;
   }
   rope(K) { const q = new Part(); for (const y of [.14, .24, .34]) q.add(tor(.3, .028, PI * 2, 36), 0xb89a62, 'm', [0, y, .01], [PI / 2, 0, 0], [1.02, .8, 1]); q.add(tor(.06, .02, PI * 2, 18), 0xb89a62, 'm', [0, .24, .26]); K.j.upper.add(inst(q.tpl())); K.blend({ ik: 0, armR: [.62, 0, .06], foreR: [-.1, 0, .85], armL: [.62, 0, -.06], foreL: [-.1, 0, -.85], thR: [0, 0, -.06], thL: [0, 0, .06], head: [.1, 0, 0] })(1); }
@@ -174,8 +174,8 @@ export class Endings {
 
   /** Put the deck back exactly as the rules engine sees it. */
   restore() {
-    this.d.audio.victory(false); if (!this.on && !this.g) return; const d = this.d, w = d.world; this.on = this.joy = this.calJoy = false; this.show = this.seat = null; this.cutDown(); this.wob = false; for (const p of this.extras) p.dispose(); this.extras.length = 0;
+    this.d.audio.victory(false); if (!this.on && !this.g) return; const d = this.d, w = d.world; this.feteOver(); this.on = this.joy = this.calJoy = false; this.show = this.seat = null; this.cutDown(); this.wob = false; for (const p of this.extras) p.dispose(); this.extras.length = 0;
     for (const p of [...this.moved]) { if (p.dead) continue; p.busy = p.stash = false; p.base.visible = !p.bast; p.stow(true); p.root.rotation.y = p.facing; p.root.visible = true; p.place(p.sq); p.resetPose(); } this.moved = []; this.crew = []; if (this.g) { d.scene.remove(this.g); this.g.traverse(o => o.geometry && o.geometry.dispose()); this.g = this.pl = null; } if (this.lamp) { d.scene.remove(this.lamp); this.lamp = null; } w.hoist(false); w.spotlight(null); w.whirl(V3(), 0); w.ambient(true); for (const s of w.sharks) s.r.visible = true; this.drop();
   }
 }
-Object.assign(Endings.prototype, Hanging);
+Object.assign(Endings.prototype, Hanging, Party);

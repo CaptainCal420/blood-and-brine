@@ -39,9 +39,9 @@ export class Quips {
   hush(soft) { if (!soft) { this.P = null; this.n = 0; } if (this.el.hidden) return; this.el.hidden = true; this.who = null; this.audio.quip(null); }
   /** Now and then somebody says something nobody asked for. ahead: pirates' lead in pawns. busy: somebody else is talking, or it is not the moment. */
   chat(now, pieces, ahead, busy) {
-    const W = WAIT[this.talk]; if (!W) return null; if (this.next === null || busy) { this.next = Math.max(this.next ?? 0, now + (this.next === null ? 6000 : IDLE * 1000)); return null; } if (now < this.next || !this.el.hidden) return null;
+    const W = WAIT[this.talk]; if (!W) return null; if (this.next === null || busy) { this.next = Math.max(this.next ?? 0, now + (this.next === null ? 6000 : IDLE * 1000)); return null; } if (now < this.next || !this.el.hidden || this.bonds?.waiting) return null;
     this.next = now + (W[0] + Math.random() * (W[1] - W[0])) * 1000; const L = pieces.filter(p => !p.dead && !p.busy && p.root.visible && !p.stash), few = Math.min(...L.map(p => this.told.get(this.name(p) + p.color)?.n || 0)), M = L.filter(p => (this.told.get(this.name(p) + p.color)?.n || 0) === few && p !== this.last), P = (M.length ? M : L)[Math.floor(Math.random() * (M.length || L.length))]; if (!P) return null;
-    return this.pipe(P, ahead);
+    return Math.random() < .4 && this.bonds?.talk(pieces) != null ? true : this.pipe(P, ahead);
   }
   /** This one says a line it has not said lately, to suit how the game is going for its side. */
   pipe(P, ahead = 0) {
